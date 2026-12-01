@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.70
+// @version      0.8.71
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -757,7 +757,21 @@
     forward: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5 -5l-5 -5" /><path d="M4 20v-7a4 4 0 0 1 4 -4h12" /></svg>`,
     tag: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
     download: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
-    upload: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`
+    upload: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
+    comment: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>`,
+    star: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873z" /></svg>`,
+    flame: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.773 4.741 -3 6c-1.226 1.26 -2 3.24 -2 5a6 6 0 1 0 12 0c0 -1.532 -1.056 -3.94 -2 -5c-1.786 3 -2.791 3 -4 2z" /></svg>`,
+    globe: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><line x1="3.6" y1="9" x2="20.4" y2="9" /><line x1="3.6" y1="15" x2="20.4" y2="15" /><path d="M11.5 3a17 17 0 0 0 0 18" /><path d="M12.5 3a17 17 0 0 1 0 18" /></svg>`,
+    link: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6 -6" /><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464" /><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463" /></svg>`,
+    pin: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4" /><line x1="9" y1="15" x2="4.5" y2="19.5" /><line x1="14.5" y1="4" x2="20" y2="9.5" /></svg>`,
+    chart: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="6" height="8" rx="1" /><rect x="9" y="8" width="6" height="12" rx="1" /><rect x="15" y="4" width="6" height="16" rx="1" /><line x1="4" y1="20" x2="18" y2="20" /></svg>`,
+    shield: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" /></svg>`,
+    handshake: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572" /><path d="M12 6l-3.293 3.293a1 1 0 0 0 0 1.414l.543 .543c.69 .69 1.81 .69 2.5 0l1 -1a3.182 3.182 0 0 1 4.5 0l2.25 2.25" /><path d="M12.5 15.5l2 2" /><path d="M15 13l2 2" /></svg>`,
+    palette: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25" /><circle cx="7.5" cy="10.5" r=".75" fill="currentColor" /><circle cx="12" cy="7.5" r=".75" fill="currentColor" /><circle cx="16.5" cy="10.5" r=".75" fill="currentColor" /></svg>`,
+    clipboard: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" /><rect x="9" y="3" width="6" height="4" rx="2" /></svg>`,
+    bot: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2" /><path d="M9 12v.01" /><path d="M15 12v.01" /><path d="M10 16h4" /><path d="M12 7v-3" /><circle cx="12" cy="3" r="1" /></svg>`,
+    sliders: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="6" r="2" /><line x1="4" y1="6" x2="12" y2="6" /><line x1="16" y1="6" x2="20" y2="6" /><circle cx="8" cy="12" r="2" /><line x1="4" y1="12" x2="6" y2="12" /><line x1="10" y1="12" x2="20" y2="12" /><circle cx="17" cy="18" r="2" /><line x1="4" y1="18" x2="15" y2="18" /><line x1="19" y1="18" x2="20" y2="18" /></svg>`,
+    warning: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4" /><path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z" /><path d="M12 16h.01" /></svg>`
   };
   ICONS.chat = ICONS.msg;
   ICONS.list = ICONS.msg;
@@ -5435,8 +5449,73 @@
     .wecom-search-meta-time {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
+      gap: 3px;
       white-space: nowrap;
+    }
+    .wecom-search-meta-stat svg,
+    .wecom-search-meta-time svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .wecom-ui-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }
+    .wecom-member-pill,
+    .wecom-member-action-btn,
+    .wecom-member-social-link,
+    .wecom-card-tag-manage-btn,
+    .wecom-ai-config-tab,
+    .wecom-ai-dialog-tab,
+    .wecom-ai-action-btn,
+    .wecom-ai-sync-chip-btn,
+    .wecom-ai-summary-meta > span,
+    .wecom-ai-cache-banner > span:first-child,
+    .wecom-ai-image-prompt-title,
+    .wecom-ai-style-chip,
+    .wecom-conv-tag.is-ext,
+    .wecom-chat-count,
+    .wecom-connect-cat-title,
+    .wecom-v2ex-theme-icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .wecom-member-pill svg,
+    .wecom-member-action-btn svg,
+    .wecom-member-social-link svg,
+    .wecom-card-tag-manage-btn svg,
+    .wecom-ai-config-tab svg,
+    .wecom-ai-dialog-tab svg,
+    .wecom-ai-sync-chip-btn svg,
+    .wecom-ai-summary-meta svg,
+    .wecom-ai-cache-banner svg,
+    .wecom-ai-image-prompt-title svg,
+    .wecom-ai-style-chip svg,
+    .wecom-ai-sync-hub-desc svg,
+    .wecom-conv-tag.is-ext svg,
+    .wecom-chat-count svg,
+    .wecom-connect-cat-icon svg,
+    .wecom-connect-cat-title svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }
+    .wecom-v2ex-theme-icon svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+    .wecom-tips-section-title svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
     }
     .wecom-search-result-main {
       flex: 1;
@@ -20309,7 +20388,7 @@
             <!-- 核心快捷键 -->
             <div class="wecom-tips-section">
               <div class="wecom-tips-section-title">
-                <span>⚡</span> <span>核心全局快捷键</span>
+                <span class="wecom-ui-icon" aria-hidden="true">${ICONS.bolt}</span> <span>核心全局快捷键</span>
               </div>
               <div class="wecom-tips-list">
                 <div class="wecom-tips-item">
@@ -20770,7 +20849,7 @@
           ${ICONS.tag || ""}
           <span>用户标签</span>
         </div>
-        <button type="button" class="wecom-card-tag-manage-btn" title="打开用户标签管理">管理 ⚙️</button>
+        <button type="button" class="wecom-card-tag-manage-btn" title="打开用户标签管理">管理 ${ICONS.gear}</button>
       </div>
       <div class="wecom-member-tags-body">
         <div class="wecom-member-tags-list">
@@ -23044,9 +23123,9 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
         `    <button type="button" class="wecom-ai-close" title="关闭" aria-label="关闭">&times;</button>` +
         `  </div>` +
         `  <div class="wecom-ai-config-tabs">` +
-        `    <button type="button" class="wecom-ai-config-tab${activeTab === "chat" ? " is-active" : ""}" data-tab="chat">💬 文本对话/总结模型</button>` +
-        `    <button type="button" class="wecom-ai-config-tab${activeTab === "image" ? " is-active" : ""}" data-tab="image">🎨 AI 生图模型 (DALL-E / Flux)</button>` +
-        `    <button type="button" class="wecom-ai-config-tab${activeTab === "sync" ? " is-active" : ""}" data-tab="sync">🌐 全平台跨站同步</button>` +
+        `    <button type="button" class="wecom-ai-config-tab${activeTab === "chat" ? " is-active" : ""}" data-tab="chat">${ICONS.comment} 文本对话/总结模型</button>` +
+        `    <button type="button" class="wecom-ai-config-tab${activeTab === "image" ? " is-active" : ""}" data-tab="image">${ICONS.palette} AI 生图模型 (DALL-E / Flux)</button>` +
+        `    <button type="button" class="wecom-ai-config-tab${activeTab === "sync" ? " is-active" : ""}" data-tab="sync">${ICONS.globe} 全平台跨站同步</button>` +
         `  </div>` +
         `  <div class="wecom-ai-body">` +
         `    <!-- 文本模型配置 -->` +
@@ -23150,12 +23229,12 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
         `      <div class="wecom-ai-sync-hub">` +
         `        <div class="wecom-ai-sync-hub-title">${ICONS.spark} 全平台通用共享状态</div>` +
         `        <div class="wecom-ai-sync-hub-desc">` +
-        `          当前平台：<strong>${IS_ZHIHU ? "知乎" : (IS_V2EX ? "V2EX" : (IS_JUEJIN ? "稀土掘金" : "LINUX DO"))}</strong> · 状态：<strong>${isAiConfigured() ? "✅ 已配置全平台通用" : "⚠️ 尚未配置"}</strong><br/>` +
+        `          当前平台：<strong>${IS_ZHIHU ? "知乎" : (IS_V2EX ? "V2EX" : (IS_JUEJIN ? "稀土掘金" : "LINUX DO"))}</strong> · 状态：<strong>${isAiConfigured() ? `${ICONS.checkCircle} 已配置全平台通用` : `${ICONS.warning} 尚未配置`}</strong><br/>` +
         `          文本模型与生图模型配置已支持全站共享。在任意站点保存后，左侧停靠栏切换平台即可自动同步，无需重复配置。` +
         `        </div>` +
         `        <div class="wecom-ai-sync-btn-group">` +
         `          <button type="button" class="wecom-ai-sync-chip-btn wecom-ai-btn-copy-code">${ICONS.copy} 复制通用配置码</button>` +
-        `          <button type="button" class="wecom-ai-sync-chip-btn wecom-ai-btn-paste-code">📋 从剪贴板粘贴导入</button>` +
+        `          <button type="button" class="wecom-ai-sync-chip-btn wecom-ai-btn-paste-code">${ICONS.clipboard} 从剪贴板粘贴导入</button>` +
         `        </div>` +
         `        <div class="wecom-ai-sync-import-box" style="margin-top:6px;">` +
         `          <input type="text" class="wecom-ai-input wecom-ai-input-sync-code" placeholder="手动粘贴跨站通用配置码 (WECOM_AI_CONFIG:...)" spellcheck="false" />` +
@@ -23868,19 +23947,19 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       `    </div>` +
       `  </div>` +
       `  <div class="wecom-ai-dialog-tabs">` +
-      `    <button type="button" class="wecom-ai-dialog-tab${currentTab === "summary" ? " is-active" : ""}" data-tab="summary">📝 话题精炼总结</button>` +
-      `    <button type="button" class="wecom-ai-dialog-tab${currentTab === "image" ? " is-active" : ""}" data-tab="image">🎨 漫画叙事生图</button>` +
+      `    <button type="button" class="wecom-ai-dialog-tab${currentTab === "summary" ? " is-active" : ""}" data-tab="summary">${ICONS.docLine} 话题精炼总结</button>` +
+      `    <button type="button" class="wecom-ai-dialog-tab${currentTab === "image" ? " is-active" : ""}" data-tab="image">${ICONS.palette} 漫画叙事生图</button>` +
       `    <button type="button" class="wecom-ai-dialog-tab${currentTab === "history" ? " is-active" : ""}" data-tab="history">🕒 历史记录</button>` +
       `  </div>` +
       `  <div class="wecom-ai-body">` +
       `    <!-- 文本总结面板 -->` +
       `    <div class="wecom-ai-summary-pane" style="${currentTab === "summary" ? "" : "display:none;"}">` +
       `      <div class="wecom-ai-summary-meta">` +
-      `        <span>🤖 对话模型: <strong>${escapeHtml(chatConfig.model || chatConfig.provider)}</strong> (${escapeHtml(chatConfig.provider)})</span>` +
-      `        <span>💬 主楼正文 + ${effectiveTopic?.repliesCount || 0} 条回复（${highLikesHint}）</span>` +
+      `        <span>${ICONS.bot} 对话模型: <strong>${escapeHtml(chatConfig.model || chatConfig.provider)}</strong> (${escapeHtml(chatConfig.provider)})</span>` +
+      `        <span>${ICONS.comment} 主楼正文 + ${effectiveTopic?.repliesCount || 0} 条回复（${highLikesHint}）</span>` +
       `      </div>` +
       `      <div class="wecom-ai-cache-banner wecom-ai-summary-cache-banner" style="${hasCachedSummary ? "" : "display:none;"}">` +
-      `        <span>🕒 已从本地缓存恢复历史总结（${hasCachedSummary ? formatAiCacheTime(topicCache.summaryAt) : ""}）</span>` +
+      `        <span>${ICONS.clock} 已从本地缓存恢复历史总结（${hasCachedSummary ? formatAiCacheTime(topicCache.summaryAt) : ""}）</span>` +
       `        <span class="wecom-ai-cache-badge">已缓存</span>` +
       `      </div>` +
       `      <div class="wecom-ai-summary-setup" style="${hasCachedSummary ? "display:none;" : ""}">` +
@@ -23912,11 +23991,11 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       `    <!-- 漫画生图面板 -->` +
       `    <div class="wecom-ai-image-pane" style="${currentTab === "image" ? "" : "display:none;"}">` +
       `      <div class="wecom-ai-summary-meta">` +
-      `        <span>🎨 生图模型: <strong>${escapeHtml(imgConfig.model || imgConfig.provider)}</strong> (${escapeHtml(imgConfig.provider)}${imgConfig.useSameAsChat ? " · 复用对话凭据" : ""})</span>` +
-      `        <span>📐 画幅比例: <strong class="wecom-ai-img-meta-ratio">${escapeHtml(currentImgRatio === "1024x1792" ? "9:16 竖版长图" : (currentImgRatio === "1792x1024" ? "16:9 横版宽幅" : "1:1 正方"))}</strong></span>` +
+      `        <span>${ICONS.palette} 生图模型: <strong>${escapeHtml(imgConfig.model || imgConfig.provider)}</strong> (${escapeHtml(imgConfig.provider)}${imgConfig.useSameAsChat ? " · 复用对话凭据" : ""})</span>` +
+      `        <span>${ICONS.layoutAuto} 画幅比例: <strong class="wecom-ai-img-meta-ratio">${escapeHtml(currentImgRatio === "1024x1792" ? "9:16 竖版长图" : (currentImgRatio === "1792x1024" ? "16:9 横版宽幅" : "1:1 正方"))}</strong></span>` +
       `      </div>` +
       `      <div class="wecom-ai-cache-banner wecom-ai-image-cache-banner" style="${hasCachedImage ? "" : "display:none;"}">` +
-      `        <span>🕒 已从本地缓存恢复历史漫画（${hasCachedImage ? formatAiCacheTime(topicCache.imageAt) : ""}）</span>` +
+      `        <span>${ICONS.clock} 已从本地缓存恢复历史漫画（${hasCachedImage ? formatAiCacheTime(topicCache.imageAt) : ""}）</span>` +
       `        <span class="wecom-ai-cache-badge">已缓存</span>` +
       `      </div>` +
       `      <div class="wecom-ai-image-setup" style="${hasCachedImage ? "display:none;" : ""}">` +
@@ -23972,7 +24051,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       `          <img class="wecom-ai-image-img" src="${escapeHtml(topicCache?.imageUrl || "")}" alt="漫画叙事生图" title="点击新标签打开原图" />` +
       `        </div>` +
       `        <div class="wecom-ai-image-prompt-details" style="${topicCache?.imagePrompt ? "" : "display:none;"}">` +
-      `          <div class="wecom-ai-image-prompt-title">🎨 中文分镜生图提示词:</div>` +
+      `          <div class="wecom-ai-image-prompt-title">${ICONS.palette} 中文分镜生图提示词:</div>` +
       `          <div class="wecom-ai-image-prompt-text">${escapeHtml(topicCache?.imagePrompt || "")}</div>` +
       `        </div>` +
       `      </div>` +
@@ -23983,8 +24062,8 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       `      <div class="wecom-ai-history-toolbar">` +
       `        <div class="wecom-ai-history-filter-chips">` +
       `          <button type="button" class="wecom-ai-style-chip is-active" data-history-filter="all">全部</button>` +
-      `          <button type="button" class="wecom-ai-style-chip" data-history-filter="summary">📝 总结</button>` +
-      `          <button type="button" class="wecom-ai-style-chip" data-history-filter="image">🎨 漫画</button>` +
+      `          <button type="button" class="wecom-ai-style-chip" data-history-filter="summary">${ICONS.docLine} 总结</button>` +
+      `          <button type="button" class="wecom-ai-style-chip" data-history-filter="image">${ICONS.palette} 漫画</button>` +
       `        </div>` +
       `        <input type="text" class="wecom-ai-input wecom-ai-history-search-input" placeholder="🔍 搜索历史话题标题或内容..." />` +
       `      </div>` +
@@ -23994,21 +24073,21 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       `  <div class="wecom-ai-foot">` +
       `    <!-- 文本总结底部操作 -->` +
       `    <div class="wecom-ai-left-actions wecom-ai-summary-actions" style="${currentTab === "summary" ? "" : "display:none;"}">` +
-      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-change-setup" style="${hasCachedSummary ? "" : "display:none;"}">⚙️ 调整要求</button>` +
+      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-change-setup" style="${hasCachedSummary ? "" : "display:none;"}">${ICONS.sliders} 调整要求</button>` +
       `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-resummarize" style="${hasCachedSummary ? "" : "display:none;"}">${ICONS.refresh} 重新总结</button>` +
       `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-copy-summary" style="${hasCachedSummary ? "" : "display:none;"}">${ICONS.copy} 复制总结</button>` +
       `    </div>` +
       `    <!-- 漫画生图底部操作 -->` +
       `    <div class="wecom-ai-left-actions wecom-ai-image-actions" style="${currentTab === "image" ? "" : "display:none;"}">` +
-      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-change-img-setup" style="${hasCachedImage ? "" : "display:none;"}">⚙️ 调整风格</button>` +
+      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-change-img-setup" style="${hasCachedImage ? "" : "display:none;"}">${ICONS.sliders} 调整风格</button>` +
       `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-reimage" style="${hasCachedImage ? "" : "display:none;"}">${ICONS.refresh} 重新生图</button>` +
-      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-open-img" style="${hasCachedImage ? "" : "display:none;"}">🔍 查看原图</button>` +
-      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-download-img" style="${hasCachedImage ? "" : "display:none;"}">💾 下载图片</button>` +
-      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-copy-img" style="${hasCachedImage ? "" : "display:none;"}">🔗 复制链接</button>` +
+      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-open-img" style="${hasCachedImage ? "" : "display:none;"}">${ICONS.external} 查看原图</button>` +
+      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-download-img" style="${hasCachedImage ? "" : "display:none;"}">${ICONS.download} 下载图片</button>` +
+      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-copy-img" style="${hasCachedImage ? "" : "display:none;"}">${ICONS.link} 复制链接</button>` +
       `    </div>` +
       `    <!-- 历史记录底部操作 -->` +
       `    <div class="wecom-ai-left-actions wecom-ai-history-actions" style="${currentTab === "history" ? "" : "display:none;"}">` +
-      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-clear-all-history">🗑️ 清空全部历史</button>` +
+      `      <button type="button" class="wecom-ai-action-btn wecom-ai-btn-clear-all-history">${ICONS.trash} 清空全部历史</button>` +
       `    </div>` +
       `    <button type="button" class="wecom-ai-action-btn primary wecom-ai-btn-close-summary">关闭</button>` +
       `  </div>` +
@@ -25569,7 +25648,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.70";
+  const SCRIPT_VERSION = "0.8.71";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -26812,10 +26891,10 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
               ${item.categoryName ? `<span class="wecom-search-cat-badge">${escapeHtml(item.categoryName)}</span>` : ""}
               ${item.source === "local" || item.source === "history" ? `<span class="wecom-search-local-badge">${item.source === "history" ? "历史" : "当前列表"}</span>` : ""}
               ${item.username ? `<span>@${escapeHtml(item.username)}</span>` : ""}
-              ${viewLabel !== null ? `<span class="wecom-search-meta-stat" title="浏览 ${escapeHtml(String(item.viewCount))}">👁 ${viewLabel}</span>` : ""}
-              ${replyLabel !== null ? `<span class="wecom-search-meta-stat" title="评论 ${escapeHtml(String(item.replyCount))}">💬 ${replyLabel}</span>` : ""}
-              ${likeLabel !== null ? `<span class="wecom-search-meta-stat" title="点赞 ${escapeHtml(String(item.likeCount))}">♥ ${likeLabel}</span>` : ""}
-              ${timeText ? `<span class="wecom-search-meta-time"${timeTooltip ? ` title="${escapeHtml(timeTooltip)}"` : ""}>🕒 ${escapeHtml(timeText)}</span>` : ""}
+              ${viewLabel !== null ? `<span class="wecom-search-meta-stat" title="浏览 ${escapeHtml(String(item.viewCount))}">${ICONS.eye} ${viewLabel}</span>` : ""}
+              ${replyLabel !== null ? `<span class="wecom-search-meta-stat" title="评论 ${escapeHtml(String(item.replyCount))}">${ICONS.comment} ${replyLabel}</span>` : ""}
+              ${likeLabel !== null ? `<span class="wecom-search-meta-stat" title="点赞 ${escapeHtml(String(item.likeCount))}">${ICONS.heart} ${likeLabel}</span>` : ""}
+              ${timeText ? `<span class="wecom-search-meta-time"${timeTooltip ? ` title="${escapeHtml(timeTooltip)}"` : ""}>${ICONS.clock} ${escapeHtml(timeText)}</span>` : ""}
             </div>
           </div>
         </a>
@@ -31527,9 +31606,9 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
           <span class="wecom-v2ex-popover-name" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</span>
         </a>
         <div class="wecom-v2ex-popover-theme-toggle" role="button" tabindex="0" title="切换深色/浅色模式">
-          <span class="wecom-v2ex-theme-icon">☀️</span>
+          <span class="wecom-v2ex-theme-icon" aria-hidden="true">${ICONS.sun}</span>
           <div class="wecom-v2ex-theme-switch-pill ${isDark ? 'active' : ''}"></div>
-          <span class="wecom-v2ex-theme-icon">🌙</span>
+          <span class="wecom-v2ex-theme-icon" aria-hidden="true">${ICONS.moon}</span>
         </div>
       </div>
 
@@ -31687,6 +31766,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
     badgePlaceholder = "PRO",
     showBadge = false,
     followBtnText = "+ 关注",
+    followBtnHtml = "",
     followBtnTitle = "关注此人",
     homeUrl = "javascript:;",
     homeTitle = "查看完整主页 ↗",
@@ -31722,8 +31802,8 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       <div class="wecom-member-notice" style="display:none"></div>
 
       <div class="wecom-member-card-actions" style="display:none">
-        <button type="button" class="wecom-member-action-btn wecom-member-follow-btn" title="${escapeHtml(followBtnTitle)}">${escapeHtml(followBtnText)}</button>
-        <button type="button" class="wecom-member-action-btn wecom-member-block-btn" title="屏蔽此人">🚫 Block</button>
+        <button type="button" class="wecom-member-action-btn wecom-member-follow-btn" title="${escapeHtml(followBtnTitle)}">${followBtnHtml || escapeHtml(followBtnText)}</button>
+        <button type="button" class="wecom-member-action-btn wecom-member-block-btn" title="屏蔽此人">${ICONS.circleOff} Block</button>
       </div>
 
       <div class="wecom-member-meta-pills" style="display:none"></div>
@@ -32161,7 +32241,8 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       initialAvatarSrc,
       taglinePlaceholder: "正在获取资料…",
       badgePlaceholder: "PRO",
-      followBtnText: "⭐ 特别关注",
+      followBtnText: "特别关注",
+      followBtnHtml: `${ICONS.star} 特别关注`,
       followBtnTitle: "特别关注",
       homeUrl: `/member/${encodeURIComponent(username)}`,
       triggerEl,
@@ -32264,11 +32345,11 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
         if (!followBtn) return;
         if (profile.isFollowed) {
           followBtn.classList.add("is-active");
-          followBtn.innerHTML = `✓ 已特别关注`;
+          followBtn.innerHTML = `${ICONS.checkCircle} 已特别关注`;
           followBtn.title = "点击取消特别关注";
         } else {
           followBtn.classList.remove("is-active");
-          followBtn.innerHTML = `⭐ 特别关注`;
+          followBtn.innerHTML = `${ICONS.star} 特别关注`;
           followBtn.title = "特别关注此人";
         }
       };
@@ -32277,11 +32358,11 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
         if (!blockBtn) return;
         if (profile.isBlocked) {
           blockBtn.classList.add("is-active", "is-danger");
-          blockBtn.innerHTML = `🚫 已屏蔽`;
+          blockBtn.innerHTML = `${ICONS.circleOff} 已屏蔽`;
           blockBtn.title = "点击解除屏蔽";
         } else {
           blockBtn.classList.remove("is-active", "is-danger");
-          blockBtn.innerHTML = `🚫 Block`;
+          blockBtn.innerHTML = `${ICONS.circleOff} Block`;
           blockBtn.title = "屏蔽此人";
         }
       };
@@ -32363,7 +32444,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
         const pills = [];
         if (profile.memberNum) pills.push(`<span class="wecom-member-pill">#${profile.memberNum} 号会员</span>`);
         if (profile.joinedDate) pills.push(`<span class="wecom-member-pill">${profile.joinedDate} 加入</span>`);
-        if (profile.activityRank) pills.push(`<span class="wecom-member-pill highlight">🔥 活跃度 #${profile.activityRank}</span>`);
+        if (profile.activityRank) pills.push(`<span class="wecom-member-pill highlight">${ICONS.flame} 活跃度 #${profile.activityRank}</span>`);
         if (pills.length) {
           pillsContainer.innerHTML = pills.join("");
           pillsContainer.style.display = "flex";
@@ -32385,9 +32466,9 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       const socialsBox = card.querySelector(".wecom-member-socials");
       if (socialsBox && profile.socials && profile.socials.length) {
         socialsBox.innerHTML = profile.socials.map((s) => {
-          let icon = "🌐";
+          let icon = ICONS.globe;
           if (s.type === "twitter") icon = "𝕏";
-          else if (s.type === "github") icon = "🐙";
+          else if (s.type === "github") icon = ICONS.code;
           return `<a class="wecom-member-social-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">${icon} ${escapeHtml(s.text)}</a>`;
         }).join("");
         socialsBox.style.display = "flex";
@@ -32966,22 +33047,22 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       if (pillsBox) {
         const pills = [];
         if (profile.power > 0) {
-          pills.push(`<span class="wecom-member-pill highlight" title="掘力值">⚡ 掘力值 ${profile.power.toLocaleString()}</span>`);
+          pills.push(`<span class="wecom-member-pill highlight" title="掘力值">${ICONS.bolt} 掘力值 ${profile.power.toLocaleString()}</span>`);
         }
         if (profile.gotDiggCount > 0) {
-          pills.push(`<span class="wecom-member-pill" title="获得点赞数">👍 获赞 ${profile.gotDiggCount.toLocaleString()}</span>`);
+          pills.push(`<span class="wecom-member-pill" title="获得点赞数">${ICONS.like} 获赞 ${profile.gotDiggCount.toLocaleString()}</span>`);
         }
         if (profile.followerCount > 0) {
-          pills.push(`<span class="wecom-member-pill" title="粉丝数">👥 粉丝 ${profile.followerCount.toLocaleString()}</span>`);
+          pills.push(`<span class="wecom-member-pill" title="粉丝数">${ICONS.users} 粉丝 ${profile.followerCount.toLocaleString()}</span>`);
         }
         if (profile.followeeCount > 0) {
           pills.push(`<span class="wecom-member-pill" title="关注数">关注 ${profile.followeeCount.toLocaleString()}</span>`);
         }
         if (profile.postPinCount > 0) {
-          pills.push(`<span class="wecom-member-pill" title="沸点发布数">💬 沸点 ${profile.postPinCount.toLocaleString()}</span>`);
+          pills.push(`<span class="wecom-member-pill" title="沸点发布数">${ICONS.comment} 沸点 ${profile.postPinCount.toLocaleString()}</span>`);
         }
         if (profile.postArticleCount > 0) {
-          pills.push(`<span class="wecom-member-pill" title="文章发布数">📝 文章 ${profile.postArticleCount.toLocaleString()}</span>`);
+          pills.push(`<span class="wecom-member-pill" title="文章发布数">${ICONS.docLine} 文章 ${profile.postArticleCount.toLocaleString()}</span>`);
         }
         if (pills.length) {
           pillsBox.innerHTML = pills.join("");
@@ -33732,16 +33813,16 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
     });
 
     const categoryIcons = {
-      "活跃程度": "📊",
-      "互动参与": "🤝",
-      "合规记录": "🛡️",
-      "限制要求": "🚫",
-      "升级要求": "⭐"
+      "活跃程度": ICONS.chart,
+      "互动参与": ICONS.handshake,
+      "合规记录": ICONS.shield,
+      "限制要求": ICONS.circleOff,
+      "升级要求": ICONS.star
     };
 
     let groupsHtml = "";
     categoriesMap.forEach((items, catName) => {
-      const icon = categoryIcons[catName] || "📌";
+      const icon = categoryIcons[catName] || ICONS.pin;
       const itemsHtml = items.map((it) => {
         const isVeto = it.type === "veto" || it.required === 0;
         const curFormatted = formatConnectNumber(it.current);
@@ -37080,7 +37161,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
   function convCategoryTag(topic) {
     if (IS_ZHIHU) {
       if (topic.hot_metric) {
-        return `<span class="wecom-conv-tag is-ext">🔥${escapeHtml(topic.hot_metric)}</span>`;
+        return `<span class="wecom-conv-tag is-ext">${ICONS.flame} ${escapeHtml(topic.hot_metric)}</span>`;
       }
       if (topic.node_name) {
         return `<span class="wecom-conv-tag is-ext">@${escapeHtml(topic.node_name)}</span>`;
@@ -49398,7 +49479,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       const countEl = panel.querySelector(".wecom-chat-count");
       if (countEl) {
         countEl.style.display = "";
-        countEl.innerHTML = `💬 ${knownTotal}`;
+        countEl.innerHTML = `${ICONS.comment} ${knownTotal}`;
       }
     }
 
@@ -49756,7 +49837,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
     }
     if (countEl) {
       countEl.style.display = "";
-      countEl.innerHTML = `💬 ${totalComments}`;
+      countEl.innerHTML = `${ICONS.comment} ${totalComments}`;
     }
     if (chipsEl) {
       chipsEl.innerHTML = `<span class="wecom-chat-chip" style="background:#e6f4ff;color:#0958d9;border:1px solid #91caff;">评论讨论层</span>`;
@@ -49795,7 +49876,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       post.reply_count = effectiveTotal;
       if (post.id) zhihuCommentCountsMap.set(String(post.id), effectiveTotal);
       if (subEl) subEl.textContent = `知乎问答 · 回答讨论 · ${effectiveTotal} 条评论`;
-      if (countEl) countEl.innerHTML = `💬 ${effectiveTotal}`;
+      if (countEl) countEl.innerHTML = `${ICONS.comment} ${effectiveTotal}`;
       const parentCardCount = body.querySelector(".wecom-zhihu-thread-divider span");
       if (parentCardCount) parentCardCount.textContent = `评论与讨论 (${effectiveTotal})`;
       const outerBtn = document.querySelector(`.wecom-zhihu-comments-btn[data-answer-id="${escapeHtml(String(post.id))}"]`);

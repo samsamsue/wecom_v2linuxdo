@@ -15888,3 +15888,100 @@ test("Test 200: Open topic/reply links inside member profile cards directly in W
   assert.equal(openedPayload.v2exTarget.floor, 12, "must preserve reply floor target");
   assert.strictEqual(openedPayload.fromMemberCard, true, "must mark fromMemberCard: true");
 });
+
+test("Test 201: Replace decorative UI emojis with SVG icons across search, cards, dialogs, and badges (v0.8.71)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8");
+
+  // 1. New SVG icons in ICONS
+  const requiredIcons = [
+    "comment",
+    "star",
+    "flame",
+    "globe",
+    "link",
+    "pin",
+    "chart",
+    "shield",
+    "handshake",
+    "palette",
+    "clipboard",
+    "bot",
+    "sliders",
+    "warning"
+  ];
+  for (const name of requiredIcons) {
+    assert.ok(
+      new RegExp(`${name}:\\s*\\x60<svg\\b`).test(userContent),
+      `ICONS must define SVG icon '${name}'`
+    );
+  }
+
+  // 2. Inline SVG alignment & sizing CSS
+  assert.ok(userContent.includes(".wecom-ui-icon {"), "CSS must define .wecom-ui-icon");
+  assert.ok(userContent.includes(".wecom-search-meta-stat svg"), "CSS must align search meta stat SVG icons");
+  assert.ok(userContent.includes(".wecom-member-pill svg"), "CSS must align member pill SVG icons");
+  assert.ok(userContent.includes(".wecom-v2ex-theme-icon svg"), "CSS must align V2EX theme SVG icons");
+
+  // 3. Search result metadata stats use SVG icons instead of emojis
+  assert.ok(
+    userContent.includes("${ICONS.eye} ${viewLabel}") &&
+    userContent.includes("${ICONS.comment} ${replyLabel}") &&
+    userContent.includes("${ICONS.heart} ${likeLabel}") &&
+    userContent.includes("${ICONS.clock} ${escapeHtml(timeText)}"),
+    "search dialog results must render eye/comment/heart/clock SVG icons"
+  );
+
+  // 4. Member card shell, V2EX popover/card, Juejin pills, User Tags, Shortcut modal, Connect modal
+  assert.ok(
+    userContent.includes("${ICONS.bolt}</span> <span>核心全局快捷键</span>"),
+    "shortcut modal header must use ICONS.bolt"
+  );
+  assert.ok(
+    userContent.includes("管理 ${ICONS.gear}</button>"),
+    "user card tags button must use ICONS.gear"
+  );
+  assert.ok(
+    userContent.includes("${ICONS.sun}</span>") && userContent.includes("${ICONS.moon}</span>"),
+    "V2EX popover theme switch must use ICONS.sun and ICONS.moon"
+  );
+  assert.ok(
+    userContent.includes("${followBtnHtml || escapeHtml(followBtnText)}") &&
+    userContent.includes("${ICONS.circleOff} Block</button>") &&
+    userContent.includes("${ICONS.star} 特别关注") &&
+    userContent.includes("${ICONS.flame} 活跃度"),
+    "member cards must support followBtnHtml and use SVG icons for star/block/activity"
+  );
+  assert.ok(
+    userContent.includes("${ICONS.bolt} 掘力值") &&
+    userContent.includes("${ICONS.like} 获赞") &&
+    userContent.includes("${ICONS.users} 粉丝") &&
+    userContent.includes("${ICONS.comment} 沸点") &&
+    userContent.includes("${ICONS.docLine} 文章"),
+    "Juejin member card pills must use SVG icons"
+  );
+  assert.ok(
+    userContent.includes('"活跃程度": ICONS.chart') &&
+    userContent.includes('"互动参与": ICONS.handshake') &&
+    userContent.includes('"合规记录": ICONS.shield') &&
+    userContent.includes('"限制要求": ICONS.circleOff') &&
+    userContent.includes('"升级要求": ICONS.star'),
+    "Connect categoryIcons must use ICONS.* SVG icons"
+  );
+
+  // 5. AI dialogs & Zhihu badges
+  assert.ok(
+    userContent.includes("${ICONS.comment} 文本对话/总结模型") &&
+    userContent.includes("${ICONS.palette} AI 生图模型") &&
+    userContent.includes("${ICONS.globe} 全平台跨站同步") &&
+    userContent.includes("${ICONS.clipboard} 从剪贴板粘贴导入") &&
+    userContent.includes("${ICONS.sliders} 调整要求") &&
+    userContent.includes("${ICONS.link} 复制链接") &&
+    userContent.includes("${ICONS.trash} 清空全部历史"),
+    "AI config and summary dialogs must use SVG icons on tabs/buttons"
+  );
+  assert.ok(
+    userContent.includes("${ICONS.flame} ${escapeHtml(topic.hot_metric)}") &&
+    userContent.includes("${ICONS.comment} ${knownTotal}"),
+    "Zhihu hot metric tag and comment count must use SVG icons"
+  );
+});
