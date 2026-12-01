@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.71
+// @version      0.8.72
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25648,7 +25648,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.71";
+  const SCRIPT_VERSION = "0.8.72";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -36757,11 +36757,11 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
         if (convBadge) {
           convBadge.remove();
         }
-        // 如果是通知列表项或带有通知/回复特征，消除头像通知角标
+        // 如果是通知列表项或带有通知特征，消除头像通知角标（忽略普通话题为记忆阅读进度附加的 targetFloor / targetAnchor）
         const isNotifItem = (
           (typeof listState !== "undefined" && typeof listState.apiPath === "string" && (listState.apiPath.startsWith("/notifications") || listState.apiPath.startsWith("/notification"))) ||
           conv.classList.contains("is-notif") ||
-          Boolean(conv.dataset.targetReplyId || conv.dataset.targetFloor || conv.dataset.targetAnchor || conv.dataset.targetNotifType) ||
+          Boolean(conv.dataset.targetReplyId || conv.dataset.targetNotifType) ||
           Boolean(conv.querySelector(".wecom-notif-tag")) ||
           Boolean(conv.querySelector(".wecom-conv-tag")?.textContent?.includes("通知"))
         );

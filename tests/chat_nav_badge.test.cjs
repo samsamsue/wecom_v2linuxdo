@@ -15985,3 +15985,51 @@ test("Test 201: Replace decorative UI emojis with SVG icons across search, cards
     "Zhihu hot metric tag and comment count must use SVG icons"
   );
 });
+
+test("Test 202: Clicking normal V2EX topic with remembered floor/anchor clears topicNavStack instead of showing back button (v0.8.72)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8");
+
+  // 1. bindListPanelClicks must not classify rows as notifications solely from data-target-floor / data-target-anchor
+  const blockStart = userContent.indexOf("const isNotifItem = (");
+  assert.ok(blockStart > 0, "must locate isNotifItem in bindListPanelClicks");
+  const blockEnd = userContent.indexOf(");", blockStart);
+  const isNotifBlock = userContent.slice(blockStart, blockEnd + 2);
+
+  assert.ok(
+    !isNotifBlock.includes("targetFloor") && !isNotifBlock.includes("targetAnchor"),
+    "isNotifItem must NOT treat targetFloor or targetAnchor as notification markers"
+  );
+  assert.ok(
+    isNotifBlock.includes("conv.classList.contains(\"is-notif\")") &&
+    isNotifBlock.includes("conv.dataset.targetReplyId || conv.dataset.targetNotifType"),
+    "isNotifItem must still detect explicit notifications (.is-notif, targetReplyId, targetNotifType)"
+  );
+
+  // 2. Functional check matching the extracted expression
+  const checkNotifFn = new Function("listState", "conv", `
+    const isNotifItem = ${isNotifBlock.slice("const isNotifItem = ".length, -1)};
+    return isNotifItem;
+  `);
+
+  const normalV2exRow = {
+    classList: { contains: (cls) => false },
+    dataset: { topicId: "1261156", targetFloor: "37", targetPage: "1", targetAnchor: "reply37" },
+    querySelector: () => null
+  };
+  assert.strictEqual(
+    checkNotifFn({ apiPath: "/latest" }, normalV2exRow),
+    false,
+    "normal V2EX topic with remembered #reply37 must NOT be treated as a notification item"
+  );
+
+  const realNotifRow = {
+    classList: { contains: (cls) => cls === "is-notif" },
+    dataset: { topicId: "1261156", targetFloor: "37", targetAnchor: "reply37", targetNotifType: "reply" },
+    querySelector: () => null
+  };
+  assert.strictEqual(
+    checkNotifFn({ apiPath: "/notifications" }, realNotifRow),
+    true,
+    "real notification item must still be detected as notification"
+  );
+});
