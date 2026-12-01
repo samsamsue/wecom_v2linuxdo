@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.69
+// @version      0.8.70
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -4511,6 +4511,7 @@
     }
     .wecom-card-tag-input {
       flex: 1;
+      min-width: 0;
       height: 26px;
       padding: 2px 8px;
       font-size: 12px;
@@ -4532,12 +4533,19 @@
     }
     .wecom-card-tag-save-btn,
     .wecom-card-tag-cancel-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
       height: 26px;
       padding: 0 10px;
       font-size: 12px;
+      line-height: 1;
       border-radius: 4px;
       cursor: pointer;
       border: none;
+      box-sizing: border-box;
       transition: all 0.15s ease;
     }
     .wecom-card-tag-save-btn {
@@ -20856,10 +20864,55 @@
     });
   }
 
+  function closeDiscourseUserCard() {
+    try {
+      const card = document.getElementById("user-card") || document.querySelector(".user-card");
+      if (!card) return;
+      const closeBtn = card.querySelector(".close, .btn-close, [data-dismiss='modal']");
+      if (closeBtn) {
+        closeBtn.click();
+        return;
+      }
+      const appEvents = safeLookup(getEmberOwner(), "service:app-events");
+      if (typeof appEvents?.trigger === "function") {
+        try { appEvents.trigger("card:close"); } catch { /* ignore */ }
+      }
+      try {
+        document.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "Escape",
+          code: "Escape",
+          keyCode: 27,
+          which: 27,
+          bubbles: true,
+          cancelable: true
+        }));
+      } catch { /* ignore */ }
+      card.classList.remove("show");
+    } catch { /* ignore */ }
+  }
+
+  function sanitizeDiscourseUserCardTopicLinks(card) {
+    if (!card || !IS_LINUXDO) return;
+    card.querySelectorAll("a[href]").forEach((a) => {
+      if (a.closest(".wecom-member-tags-section")) return;
+      const href = a.getAttribute("href") || "";
+      try {
+        const u = new URL(href, location.origin);
+        const norm = (h) => String(h || "").toLowerCase().replace(/^www\./, "");
+        if (norm(u.hostname) === norm(location.hostname) && topicRouteFromPath(u.pathname + u.search + u.hash)?.topicId) {
+          if (a.getAttribute("target") === "_blank") {
+            a.removeAttribute("target");
+          }
+        }
+      } catch { /* ignore */ }
+    });
+  }
+
   function mountDiscourseUserCardTags(targetUsername = null) {
     const tryMount = () => {
       const card = document.getElementById("user-card") || document.querySelector(".user-card");
       if (!card) return false;
+      sanitizeDiscourseUserCardTopicLinks(card);
       let u = targetUsername;
       if (!u) {
         const nameEl = card.querySelector(".user-card-avatar a, .names .username a, .names .username, [data-user-card]");
@@ -20892,12 +20945,30 @@
 
   let discourseUserCardObserver = null;
   function initDiscourseUserCardTagsWatcher() {
-    if (discourseUserCardObserver || !IS_LINUXDO) return;
+    if (!IS_LINUXDO) return;
+    if (!window.__wecomUserCardTopicLinkBound) {
+      window.__wecomUserCardTopicLinkBound = true;
+      document.addEventListener("click", (e) => {
+        if (getViewMode() === "native" || otherThemeActive()) return;
+        if (!isPlainClick(e)) return;
+        const link = e.target?.closest?.("#user-card a[href], .user-card a[href]");
+        if (!link || link.closest(".wecom-member-tags-section")) return;
+        const href = link.getAttribute("href") || "";
+        if (typeof openTopicFromMemberCard === "function" &&
+            openTopicFromMemberCard(href, { title: link.textContent?.trim(), onBeforeOpen: closeDiscourseUserCard })) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation?.();
+        }
+      }, true);
+    }
+    if (discourseUserCardObserver) return;
     const target = document.getElementById("user-card") || document.querySelector(".user-card") || document.body;
     if (!target) return;
     discourseUserCardObserver = new MutationObserver(() => {
       const card = document.getElementById("user-card") || document.querySelector(".user-card");
       if (!card || card.style.display === "none" || card.hidden) return;
+      sanitizeDiscourseUserCardTopicLinks(card);
       const nameEl = card.querySelector(".user-card-avatar a, .names .username a, .names .username, [data-user-card]");
       const u = nameEl?.dataset?.userCard || nameEl?.textContent?.replace(/^@/, "").trim();
       if (u) {
@@ -25498,7 +25569,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.69";
+  const SCRIPT_VERSION = "0.8.70";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -26431,28 +26502,29 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
     if (existing) existing.remove();
   }
 
-  function openSearchResultTopic(item) {
-    if (!item) return;
-    const dialogBody = document.querySelector(".wecom-search-dialog-body");
-    if (dialogBody) {
-      searchDialogState.scrollTop = dialogBody.scrollTop;
-    }
-    if (!item.topicId) {
-      closeSearchDialog();
-      if (item.href) navigateInApp(item.href);
-      return;
-    }
-
-    closeSearchDialog();
-
+  function openOverlayTopicInApp({
+    topicId,
+    slug = "",
+    href = "",
+    title = "",
+    postNumber = 0,
+    answerId = null,
+    v2exTarget = null,
+    fromSearch = false,
+    fromMemberCard = false
+  }) {
+    if (!topicId) return false;
     const body = document.querySelector(".wecom-chat-body");
     const alreadyHasSearch = topicNavStack.some((entry) => entry.fromSearch);
+    const alreadyHasMemberOrigin = topicNavStack.some((entry) => entry.fromMemberCard);
+    const alreadyHasOrigin = fromSearch ? alreadyHasSearch : (fromMemberCard ? alreadyHasMemberOrigin : false);
     const currentPost = chatState.topicId ? (getRememberedPost(chatState.topicId) || 1) : 0;
-    const sameTargetTopic = Boolean(chatState.topicId && isSameTopic(chatState.topicId, item.topicId));
-    const targetPost = Number(item.postNumber) || 0;
-    const isSameTopicSamePost = sameTargetTopic && (!targetPost || targetPost === currentPost);
+    const sameTargetTopic = Boolean(chatState.topicId && isSameTopic(chatState.topicId, topicId));
+    const targetPost = Number(postNumber) || 0;
+    const hasV2exJump = Boolean(v2exTarget && (v2exTarget.floor || v2exTarget.replyId || v2exTarget.anchor || v2exTarget.payload));
+    const isSameTopicSamePost = sameTargetTopic && !hasV2exJump && (!targetPost || targetPost === currentPost);
 
-    if (!alreadyHasSearch && !isSameTopicSamePost) {
+    if (!alreadyHasOrigin && !isSameTopicSamePost) {
       if (chatState.topicId) {
         saveCurrentTopicReadingPosition();
         topicNavStack.push({
@@ -26462,7 +26534,8 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
           postNumber: getRememberedPost(chatState.topicId) || 1,
           slug: chatState.slug || "",
           prevHref: location.pathname + location.search + location.hash,
-          fromSearch: true
+          ...(fromSearch ? { fromSearch: true } : {}),
+          ...(fromMemberCard ? { fromMemberCard: true } : {})
         });
       } else {
         topicNavStack.push({
@@ -26470,17 +26543,18 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
           empty: true,
           title: "返回原页面",
           prevHref: location.pathname + location.search + location.hash,
-          fromSearch: true
+          ...(fromSearch ? { fromSearch: true } : {}),
+          ...(fromMemberCard ? { fromMemberCard: true } : {})
         });
       }
     }
 
-    let inAppHref = String(item.href || "").replace(/^https?:\/\/[^/]+/i, "");
+    let inAppHref = String(href || "").replace(/^https?:\/\/[^/]+/i, "");
     if (!inAppHref.startsWith("/")) {
-      if (IS_V2EX) inAppHref = `/t/${item.topicId}`;
-      else if (IS_JUEJIN) inAppHref = `/pin/${item.topicId}`;
-      else if (IS_ZHIHU) inAppHref = String(item.topicId).startsWith("p_") ? `/p/${String(item.topicId).slice(2)}` : `/question/${item.topicId}`;
-      else inAppHref = targetPost > 1 ? `/t/${item.slug || "topic"}/${item.topicId}/${targetPost}` : `/t/${item.slug || "topic"}/${item.topicId}`;
+      if (IS_V2EX) inAppHref = `/t/${topicId}`;
+      else if (IS_JUEJIN) inAppHref = `/pin/${topicId}`;
+      else if (IS_ZHIHU) inAppHref = String(topicId).startsWith("p_") ? `/p/${String(topicId).slice(2)}` : `/question/${topicId}`;
+      else inAppHref = targetPost > 1 ? `/t/${slug || "topic"}/${topicId}/${targetPost}` : `/t/${slug || "topic"}/${topicId}`;
     }
 
     if (inAppHref && location.pathname + location.search + location.hash !== inAppHref) {
@@ -26506,8 +26580,8 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
     const titleEl = document.querySelector(".wecom-chat-title");
     const subEl = document.querySelector(".wecom-chat-sub");
     if (!sameTargetTopic) {
-      if (titleEl && item.title) {
-        titleEl.textContent = item.title;
+      if (titleEl && title) {
+        titleEl.textContent = title;
         titleEl.classList.toggle("is-masked", typeof isMaskTitleDetail === "function" ? isMaskTitleDetail() : false);
         titleEl.classList.remove("is-peeking-title");
       }
@@ -26515,19 +26589,77 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
     }
 
     if (targetPost > 0) {
-      rememberTopicPost(item.topicId, targetPost);
+      rememberTopicPost(topicId, targetPost);
     }
 
     removeLoadingSliderDom();
     discourseRouteTo(inAppHref);
 
-    const targetOpts = {};
+    const targetOpts = v2exTarget ? { ...v2exTarget } : {};
     if (targetPost > 0) targetOpts.postNumber = targetPost;
-    if (item.answerId) targetOpts.answerId = item.answerId;
+    if (answerId) targetOpts.answerId = answerId;
 
-    loadTopic(item.topicId, !sameTargetTopic || Boolean(targetPost), targetOpts);
+    loadTopic(topicId, !sameTargetTopic || Boolean(targetPost) || hasV2exJump, targetOpts);
     syncTopicBackBtn();
     syncListActive();
+    return true;
+  }
+
+  function openTopicFromMemberCard(rawHref, options = {}) {
+    if (!rawHref) return false;
+    let parsedUrl = null;
+    try {
+      parsedUrl = new URL(rawHref, location.origin);
+    } catch {
+      return false;
+    }
+    const normHost = (h) => String(h || "").toLowerCase().replace(/^www\./, "");
+    if (normHost(parsedUrl.hostname) !== normHost(location.hostname)) return false;
+
+    const fullPath = parsedUrl.pathname + parsedUrl.search + parsedUrl.hash;
+    const route = topicRouteFromPath(fullPath);
+    if (!route || !route.topicId) return false;
+
+    if (typeof options.onBeforeOpen === "function") {
+      options.onBeforeOpen();
+    }
+
+    const v2exTarget = IS_V2EX ? parseV2exReplyTarget(fullPath) : null;
+    return openOverlayTopicInApp({
+      topicId: route.topicId,
+      slug: route.slug || "",
+      href: fullPath,
+      title: options.title || "",
+      postNumber: route.postNumber || 0,
+      answerId: route.answerId || null,
+      v2exTarget,
+      fromMemberCard: true
+    });
+  }
+
+  function openSearchResultTopic(item) {
+    if (!item) return;
+    const dialogBody = document.querySelector(".wecom-search-dialog-body");
+    if (dialogBody) {
+      searchDialogState.scrollTop = dialogBody.scrollTop;
+    }
+    if (!item.topicId) {
+      closeSearchDialog();
+      if (item.href) navigateInApp(item.href);
+      return;
+    }
+
+    closeSearchDialog();
+
+    openOverlayTopicInApp({
+      topicId: item.topicId,
+      slug: item.slug || "",
+      href: item.href || "",
+      title: item.title || "",
+      postNumber: Number(item.postNumber) || 0,
+      answerId: item.answerId || null,
+      fromSearch: true
+    });
   }
 
   function openSearchDialog(initialQuery = "", options = {}) {
@@ -31620,6 +31752,21 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       closeFn();
     });
 
+    card.addEventListener("click", (e) => {
+      const link = e.target?.closest?.("a[href]");
+      if (!link || !card.contains(link) || link.classList.contains("wecom-member-home-link")) return;
+      if (!isPlainClick(e)) return;
+      const href = link.getAttribute("href") || "";
+      if (typeof openTopicFromMemberCard === "function" &&
+          openTopicFromMemberCard(href, {
+            title: link.textContent?.replace(/^·\s*/, "").trim(),
+            onBeforeOpen: closeFn
+          })) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    });
+
     card.querySelector(".wecom-copy-username-btn")?.addEventListener("click", (e) => {
       e.stopPropagation();
       try {
@@ -32249,7 +32396,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       const topicsBox = card.querySelector(".wecom-member-topics-box");
       if (topicsBox && profile.recentTopics && profile.recentTopics.length) {
         const listHtml = profile.recentTopics.map((t) =>
-          `<a class="wecom-member-topic-item" href="${escapeHtml(t.url)}" target="_blank">· ${escapeHtml(t.title)}</a>`
+          `<a class="wecom-member-topic-item" href="${escapeHtml(t.url)}">· ${escapeHtml(t.title)}</a>`
         ).join("");
         topicsBox.innerHTML = `<div class="wecom-member-topics-title">最近创建的主题</div><div class="wecom-member-topics-list">${listHtml}</div>`;
         topicsBox.style.display = "block";
@@ -32309,7 +32456,6 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
                 const a = document.createElement("a");
                 a.className = "wecom-member-topic-item";
                 a.href = t.url;
-                a.target = "_blank";
                 a.textContent = `· ${t.title}`;
                 fragment.appendChild(a);
               }
@@ -32357,7 +32503,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       if (repliesBox && profile.recentReplies && profile.recentReplies.length) {
         const listHtml = profile.recentReplies.map((r) =>
           `<div class="wecom-member-reply-item">
-            <a class="wecom-member-reply-topic" href="${escapeHtml(r.url)}" target="_blank">· ${escapeHtml(r.topicTitle)}</a>
+            <a class="wecom-member-reply-topic" href="${escapeHtml(r.url)}">· ${escapeHtml(r.topicTitle)}</a>
             <div class="wecom-member-reply-text" title="点击展开/收起完整回复">${escapeHtml(r.content)}</div>
           </div>`
         ).join("");
@@ -32427,7 +32573,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
                 const itemDiv = document.createElement("div");
                 itemDiv.className = "wecom-member-reply-item";
                 itemDiv.innerHTML = `
-                  <a class="wecom-member-reply-topic" href="${escapeHtml(r.url)}" target="_blank">· ${escapeHtml(r.topicTitle)}</a>
+                  <a class="wecom-member-reply-topic" href="${escapeHtml(r.url)}">· ${escapeHtml(r.topicTitle)}</a>
                   <div class="wecom-member-reply-text" title="点击展开/收起完整回复">${escapeHtml(r.content)}</div>
                 `;
                 fragment.appendChild(itemDiv);
@@ -41207,7 +41353,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
       backBtn.style.display = "inline-flex";
       if (prev.empty) {
         backBtn.title = prev.fromSearch ? "返回搜索前的页面" : "返回原列表";
-      } else if (prev.fromSearch) {
+      } else if (prev.fromSearch || prev.fromMemberCard) {
         backBtn.title = prev.title ? `返回正在浏览的帖子: ${prev.title}` : "返回正在浏览的帖子";
       } else {
         backBtn.title = prev.title ? `返回上一话题: ${prev.title}` : "返回上一话题";
@@ -41278,7 +41424,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
           if (prevHref && location.pathname + location.search + location.hash !== prevHref) {
             suppressHistoryApply = true;
             try {
-              if (prev.fromNotif || prev.fromSearch) {
+              if (prev.fromNotif || prev.fromSearch || prev.fromMemberCard) {
                 history.replaceState({}, "", prevHref);
               } else {
                 history.pushState({}, "", prevHref);

@@ -15743,7 +15743,7 @@ test("Test 199: Search dialog popup, multi-platform result list, non-overwriting
     "handleChatPanelClick back button must restore empty view when search started without an active topic"
   );
   assert.ok(
-    /if \(prev\.fromNotif \|\| prev\.fromSearch\)[\s\S]*?history\.replaceState\(\{\}, "", prevHref\);/.test(userContent),
+    /if \(prev\.fromNotif \|\| prev\.fromSearch(?:\s*\|\|\s*prev\.fromMemberCard)?\)[\s\S]*?history\.replaceState\(\{\}, "", prevHref\);/.test(userContent),
     "handleChatPanelClick back button must use history.replaceState when returning from search"
   );
 
@@ -15787,4 +15787,104 @@ test("Test 199: Search dialog popup, multi-platform result list, non-overwriting
   const highlightedTitle = highlightSearchText("Linux DO Docker order:latest 教程", "Docker order:latest");
   assert.ok(highlightedTitle.includes('<mark class="wecom-search-hl">Docker</mark>'), "must highlight search keyword");
   assert.ok(!highlightedTitle.includes('<mark class="wecom-search-hl">order:latest</mark>'), "must skip Discourse operator tokens in highlight");
+});
+
+test("Test 200: Open topic/reply links inside member profile cards directly in WeCom chat without opening a new tab (v0.8.70)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf-8");
+  const metaContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.meta.js"), "utf-8");
+  const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
+
+  // 1. Version assertions
+  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(7\d|[89]\d)"/, "user.js version must be >= 0.8.70");
+  assert.match(metaContent, /@version\s+0\.8\.(7\d|[89]\d)/, "meta.js version must be >= 0.8.70");
+  assert.match(readmeContent, /0\.8\.(7\d|[89]\d)/, "README.md version must be >= 0.8.70");
+
+  // 2. Shared helpers defined
+  assert.ok(userContent.includes("function openOverlayTopicInApp("), "must define shared openOverlayTopicInApp helper");
+  assert.ok(userContent.includes("function openTopicFromMemberCard("), "must define openTopicFromMemberCard helper");
+  assert.ok(userContent.includes("function closeDiscourseUserCard("), "must define closeDiscourseUserCard helper");
+  assert.ok(userContent.includes("function sanitizeDiscourseUserCardTopicLinks("), "must define sanitizeDiscourseUserCardTopicLinks helper");
+
+  // 3. V2EX member card topic/reply links must not force target="_blank"
+  assert.ok(
+    !userContent.includes('<a class="wecom-member-topic-item" href="${escapeHtml(t.url)}" target="_blank">'),
+    "V2EX member card initial topic links must not use target=_blank"
+  );
+  assert.ok(
+    !userContent.includes('<a class="wecom-member-reply-topic" href="${escapeHtml(r.url)}" target="_blank">'),
+    "V2EX member card reply topic links must not use target=_blank"
+  );
+  assert.ok(
+    !/a\.className\s*=\s*"wecom-member-topic-item";[\s\S]{0,120}a\.target\s*=\s*"_blank"/.test(userContent),
+    "V2EX member card paginated topic links must not set target=_blank"
+  );
+
+  // 4. Custom member card shell and Discourse user card intercept topic links in-app
+  assert.ok(
+    /createWecomMemberCardShell[\s\S]*?openTopicFromMemberCard\(href/.test(userContent),
+    "createWecomMemberCardShell must intercept topic links to open in-app"
+  );
+  assert.ok(
+    /window\.__wecomUserCardTopicLinkBound[\s\S]*?#user-card a\[href\], \.user-card a\[href\][\s\S]*?openTopicFromMemberCard/.test(userContent),
+    "initDiscourseUserCardTagsWatcher must intercept Linux DO user card topic links to open in-app"
+  );
+
+  // 5. Back button & history.replaceState support for fromMemberCard
+  assert.ok(
+    /syncTopicBackBtn[\s\S]*?prev\.fromMemberCard/.test(userContent),
+    "syncTopicBackBtn must handle fromMemberCard back button tooltip"
+  );
+  assert.ok(
+    /if \(prev\.fromNotif \|\| prev\.fromSearch \|\| prev\.fromMemberCard\)/.test(userContent),
+    "handleChatPanelClick back button must restore cleanly when returning from member card"
+  );
+
+  // 6. Functional test of openTopicFromMemberCard filtering same-site topic links vs external links
+  let openedPayload = null;
+  let beforeOpened = false;
+  const openFn = new Function("location", "topicRouteFromPath", "parseV2exReplyTarget", "IS_V2EX", "openOverlayTopicInApp", `
+    ${userContent.slice(
+      userContent.indexOf("function openTopicFromMemberCard("),
+      userContent.indexOf("function openSearchResultTopic(")
+    )}
+    return openTopicFromMemberCard;
+  `)(
+    { origin: "https://www.v2ex.com", hostname: "www.v2ex.com" },
+    (p) => {
+      const m = String(p).match(/^\/t\/(\d+)/);
+      return m ? { topicId: Number(m[1]), postNumber: 0, slug: "" } : { topicId: null };
+    },
+    (p) => {
+      const m = String(p).match(/#reply(\d+)/);
+      return m ? { floor: Number(m[1]), replyId: 0, anchor: `reply${m[1]}`, page: 1 } : { floor: 0, replyId: 0, anchor: "", page: 1 };
+    },
+    true,
+    (payload) => { openedPayload = payload; return true; }
+  );
+
+  assert.strictEqual(
+    openFn("https://github.com/torvalds/linux", { onBeforeOpen: () => { beforeOpened = true; } }),
+    false,
+    "external links in profile card must NOT be intercepted"
+  );
+  assert.strictEqual(beforeOpened, false, "external link must not close member card via onBeforeOpen");
+
+  assert.strictEqual(
+    openFn("https://v2ex.com/member/livid", { onBeforeOpen: () => { beforeOpened = true; } }),
+    false,
+    "non-topic profile links must NOT be intercepted"
+  );
+
+  assert.strictEqual(
+    openFn("https://v2ex.com/t/1045678#reply12", {
+      title: "测试话题",
+      onBeforeOpen: () => { beforeOpened = true; }
+    }),
+    true,
+    "same-site V2EX topic link (even apex domain vs www) must open in-app"
+  );
+  assert.strictEqual(beforeOpened, true, "onBeforeOpen must close member card before opening topic");
+  assert.equal(openedPayload.topicId, 1045678, "must extract topicId");
+  assert.equal(openedPayload.v2exTarget.floor, 12, "must preserve reply floor target");
+  assert.strictEqual(openedPayload.fromMemberCard, true, "must mark fromMemberCard: true");
 });
