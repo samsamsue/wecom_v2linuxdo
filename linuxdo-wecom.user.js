@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.73
+// @version      0.8.74
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -21570,8 +21570,8 @@
       id: "concise",
       label: "⚡ 极简速读",
       name: "极简速读",
-      desc: "极致压缩干货，3 点概括主楼 + 2 点高赞反馈，30秒读完",
-      instruction: "语言风格：【极简速读】。极致精简，拒绝任何铺垫和客套废话。主楼仅用 2-3 条短句提炼核心，高赞回帖仅用 2 条短句概括，总字数严控在 180 字以内。"
+      desc: "去冗存精分点速读：主楼 3-5 条核心要点 + 高赞关键反馈，拒绝干瘪一句话",
+      instruction: "语言风格：【极简速读】。干练利落、去冗存精，去掉客套废话，但禁止把主楼压缩成空泛的一句话。主楼正文须分点列出 3-5 条关键信息（涵盖背景目的、关键细节/方案/数据与核心结论）；高赞回帖提炼 2-3 条要点，建议总字数 220~350 字，条理清晰、信息完整。"
     },
     drama: {
       id: "drama",
@@ -22981,13 +22981,24 @@ ${textToSummarize}`;
     const styleDef = AI_SUMMARY_STYLES[styleKey] || AI_SUMMARY_STYLES.sharp;
     const customPrompt = typeof options === "string" ? "" : (options.customPrompt || "").trim();
 
+    const isConcise = styleKey === "concise";
+    const lengthRule = isConcise
+      ? "3. 篇幅克制精炼：整体控制在 220~350 字左右，采用分点短句提高信息密度，但必须完整保留主楼关键细节与脉络，严禁将整篇主楼只用一句话草草带过。"
+      : "3. 篇幅克制精炼：整体分析严格控制字数在 250~450 字左右，结构紧凑短小精悍，拒绝又长又臭的废话套话。";
+    const mainPostSectionGuide = isConcise
+      ? "- 严格分 3~5 条精炼列表项拆解主楼正文：分别交代起因/背景、关键细节/方案/数据及核心诉求，确保信息完整且条理分明（禁止只写一句概括）。"
+      : "- 简短 2-3 句话讲清楼主核心要点与诉求。";
+    const replySectionGuide = isConcise
+      ? "- 提炼 2~3 条高赞回帖观点、核心争议或实用补充（标明楼层/作者/关键结论）。"
+      : "- 提炼点赞最多、观点最犀利的回帖态度（标明楼层/作者/高赞亮点）。\n- 归纳社区共识与分歧交锋点。";
+
     let basePrompt =
 `你是论坛专业AI总结专家。请对以下讨论进行精炼、易懂、重点突出且篇幅克制的中文总结。
 
 【总结原则】：
 1. 楼主内容极简易懂：用最通俗易懂的大白话提炼楼主的核心背景与诉求，抓取实质要点，去除冗余铺垫。
 2. 回复抓犀利与高赞：特别重点分析点赞多的热门回帖（标有 🔥获赞）与犀利观点，提炼出最有深度、最犀利扎心或最具代表性的楼层神评与态度。
-3. 篇幅克制精炼：整体分析严格控制字数在 250~450 字左右，结构紧凑短小精悍，拒绝又长又臭的废话套话。
+${lengthRule}
 4. ${styleDef.instruction}
 
 【帖子标题】：${title}
@@ -23005,11 +23016,10 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
 
     basePrompt += `\n\n请严格按以下结构输出 Markdown（语言精炼、排版清爽）：
 ### 📌 楼主在说什么（大白话精炼）
-- 简短 2-3 句话讲清楼主核心要点与诉求。
+${mainPostSectionGuide}
 
 ### 💬 犀利高赞神评与社区态度
-- 提炼点赞最多、观点最犀利的回帖态度（标明楼层/作者/高赞亮点）。
-- 归纳社区共识与分歧交锋点。
+${replySectionGuide}
 
 ### 💡 一句话总结
 - 一句精辟有力量的总结或行动建议。`;
@@ -25652,7 +25662,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.73";
+  const SCRIPT_VERSION = "0.8.74";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";

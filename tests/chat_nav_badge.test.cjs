@@ -16058,3 +16058,54 @@ test("Test 203: Linux.do notification .panel-body-bottom uses sticky bottom posi
     "ensureStickyDismissButton must attach wecom-notif-sticky-dismiss to .panel-body-bottom"
   );
 });
+
+test("Test 204: AI summary concise style expands bulleted main post coverage instead of shrinking to one sentence (v0.8.74)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8");
+
+  // 1. Ensure overly aggressive 180-char / single-sentence instruction is removed
+  assert.ok(
+    !userContent.includes("总字数严控在 180 字以内"),
+    "AI_SUMMARY_STYLES.concise must not enforce overly tight 180-char limit"
+  );
+  assert.ok(
+    userContent.includes("220~350 字") &&
+    userContent.includes("3-5 条关键信息"),
+    "AI_SUMMARY_STYLES.concise must require 3-5 bullet points covering main post details and 220-350 chars budget"
+  );
+
+  // 2. Functional evaluation of AI_SUMMARY_STYLES + buildSummaryPrompt
+  const stylesStart = userContent.indexOf("const AI_SUMMARY_STYLES = Object.freeze({");
+  const stylesEnd = userContent.indexOf("});", stylesStart) + 3;
+  const promptStart = userContent.indexOf("function buildSummaryPrompt(");
+  const promptEnd = userContent.indexOf("function renderSimpleMarkdown(");
+  assert.ok(stylesStart > 0 && promptStart > 0 && promptEnd > promptStart, "must locate AI_SUMMARY_STYLES and buildSummaryPrompt");
+
+  const fn = new Function(`
+    ${userContent.slice(stylesStart, stylesEnd)}
+    ${userContent.slice(promptStart, promptEnd)}
+    return { AI_SUMMARY_STYLES, buildSummaryPrompt };
+  `);
+  const { buildSummaryPrompt } = fn();
+
+  const sample = {
+    title: "测试帖子",
+    mainAuthor: "tester",
+    mainPostText: "正文包含详细背景、步骤一、步骤二与实测结论。",
+    repliesFormatted: "[#2 userA (🔥获赞 12)]: 赞同步骤二",
+    repliesCount: 1
+  };
+  const concisePrompt = buildSummaryPrompt(sample, { style: "concise" });
+  assert.ok(
+    concisePrompt.includes("严格分 3~5 条精炼列表项拆解主楼正文") &&
+    concisePrompt.includes("禁止只写一句概括") &&
+    concisePrompt.includes("220~350 字"),
+    "buildSummaryPrompt with style='concise' must enforce multi-bullet main post breakdown"
+  );
+
+  const sharpPrompt = buildSummaryPrompt(sample, { style: "sharp" });
+  assert.ok(
+    sharpPrompt.includes("250~450 字") &&
+    sharpPrompt.includes("简短 2-3 句话讲清楼主核心要点与诉求"),
+    "other styles like 'sharp' must retain default prompt rules"
+  );
+});
