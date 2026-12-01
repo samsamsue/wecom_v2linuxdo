@@ -16033,3 +16033,28 @@ test("Test 202: Clicking normal V2EX topic with remembered floor/anchor clears t
     "real notification item must still be detected as notification"
   );
 });
+
+test("Test 203: Linux.do notification .panel-body-bottom uses sticky bottom positioning in light & dark mode (v0.8.73)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8");
+
+  // 1. CSS sticky bottom selector includes .panel-body-bottom in both light & dark mode
+  assert.ok(
+    userContent.includes(".${ROOT_CLASS}.wecom-notif-open .user-menu .panel-body-bottom,"),
+    "RAW_CSS must include .panel-body-bottom in sticky bottom rule"
+  );
+  assert.ok(
+    userContent.includes("html.wecom-dark .user-menu .panel-body-bottom,") &&
+    userContent.includes("html.${ROOT_CLASS}.wecom-dark .user-menu .panel-body-bottom,"),
+    "RAW_CSS must include .panel-body-bottom in dark mode sticky rule"
+  );
+
+  // 2. isDismissAllTarget & ensureStickyDismissButton recognize .notifications-dismiss & .panel-body-bottom
+  assert.ok(
+    userContent.includes(".notifications-dismiss, .notifications-dismiss-button"),
+    "isDismissAllTarget must recognize Discourse revamped .notifications-dismiss"
+  );
+  assert.ok(
+    userContent.includes('menu.querySelectorAll(".panel-body-bottom").forEach'),
+    "ensureStickyDismissButton must attach wecom-notif-sticky-dismiss to .panel-body-bottom"
+  );
+});

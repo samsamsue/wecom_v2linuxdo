@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.72
+// @version      0.8.73
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -3468,6 +3468,7 @@
       overflow: visible !important;
     }
 
+    .${ROOT_CLASS}.wecom-notif-open .user-menu .panel-body-bottom,
     .${ROOT_CLASS}.wecom-notif-open .user-menu .panel-bottom,
     .${ROOT_CLASS}.wecom-notif-open .user-menu .bottom-tabs,
     .${ROOT_CLASS}.wecom-notif-open .user-menu .user-menu-dismiss-container,
@@ -3482,6 +3483,7 @@
       display: flex !important;
       align-items: center !important;
       justify-content: flex-end !important;
+      gap: 8px !important;
       padding: 6px 12px !important;
       box-sizing: border-box !important;
       width: 100% !important;
@@ -3495,11 +3497,13 @@
       background: #ffffff !important;
     }
 
+    html.wecom-dark .user-menu .panel-body-bottom,
     html.wecom-dark .user-menu .panel-bottom,
     html.wecom-dark .user-menu .bottom-tabs,
     html.wecom-dark .user-menu .user-menu-dismiss-container,
     html.wecom-dark .user-menu .notifications-dismiss-container,
     html.wecom-dark .user-menu .wecom-notif-sticky-dismiss,
+    html.${ROOT_CLASS}.wecom-dark .user-menu .panel-body-bottom,
     html.${ROOT_CLASS}.wecom-dark .user-menu .panel-bottom,
     html.${ROOT_CLASS}.wecom-dark .user-menu .bottom-tabs,
     html.${ROOT_CLASS}.wecom-dark .user-menu .user-menu-dismiss-container,
@@ -25648,7 +25652,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.72";
+  const SCRIPT_VERSION = "0.8.73";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -28184,7 +28188,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
     if (!btn) return false;
     if (btn.matches(
       ".btn-dismiss-read, .dismiss-read, .dismiss-notification, .dismiss-notifications, " +
-      "[data-action='dismiss-all'], [data-action='dismiss'], .notifications-dismiss-button, " +
+      "[data-action='dismiss-all'], [data-action='dismiss'], .notifications-dismiss, .notifications-dismiss-button, " +
       ".user-menu-dismiss, .user-menu__dismiss"
     )) return true;
     const title = (btn.getAttribute("title") || btn.getAttribute("aria-label") || "").trim();
@@ -28269,8 +28273,11 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
   /** 确保通知列表的「全部忽略/忽略」按钮及其容器具备 sticky 置底吸附类名 */
   function ensureStickyDismissButton(menu) {
     if (!menu) return;
+    menu.querySelectorAll(".panel-body-bottom").forEach((bar) => {
+      bar.classList.add("wecom-notif-sticky-dismiss");
+    });
     const candidates = menu.querySelectorAll(
-      "button, a, .btn-dismiss-read, .dismiss-read, .dismiss-notification, [data-action='dismiss-all'], [data-action='dismiss']"
+      "button, a, .btn-dismiss-read, .dismiss-read, .dismiss-notification, .notifications-dismiss, [data-action='dismiss-all'], [data-action='dismiss']"
     );
     let btn = null;
     for (const el of candidates) {
@@ -28281,7 +28288,7 @@ ${repliesFormatted || "(暂无回帖讨论)"}`;
     }
     if (!btn) return;
     btn.classList.add("wecom-notif-sticky-btn");
-    const parent = btn.parentElement;
+    const parent = btn.closest?.(".panel-body-bottom") || btn.parentElement;
     if (parent && parent !== menu && !parent.matches(".notifications, ul, ol, li")) {
       parent.classList.add("wecom-notif-sticky-dismiss");
     } else {
