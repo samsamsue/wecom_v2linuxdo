@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.84
+// @version      0.8.85
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25791,7 +25791,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.84";
+  const SCRIPT_VERSION = "0.8.85";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -43345,34 +43345,95 @@ ${replySectionGuide}
     return `<div class="wecom-solved-banner">${ICONS.checkCircle}<span>已采纳为解决方案</span></div>`;
   }
 
+  function stripLeadingReplyPrefixHtml(html, author, floor = 0) {
+    const raw = String(html || "");
+    const targetAuthor = String(author || "").trim();
+    if (!raw || !targetAuthor) return raw;
+
+    const leadMatch = raw.match(/^((?:\s|&nbsp;|&#160;|&#xA0;|<(?:div|p|span|strong|b|em)\b[^>]*>)*)/i);
+    let lead = leadMatch ? leadMatch[1] : "";
+    let rest = raw.slice(lead.length);
+
+    const escapedAuthor = targetAuthor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const encodedAuthor = encodeURIComponent(targetAuthor).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const hrefAuthorAlt = escapedAuthor === encodedAuthor
+      ? escapedAuthor
+      : `(?:${escapedAuthor}|${encodedAuthor})`;
+    const wsNbsp = "(?:\\s|&nbsp;|&#160;|&#xA0;)";
+    const floorPattern = floor > 0
+      ? `(?:<a\\b[^>]*>\\s*#${floor}(?:\\s*楼)?\\s*<\\/a>|#${floor}(?:\\s*楼)?(?=$|[\\s,，:：;；!！?？)\\]）】」"'<>]|&nbsp;|&#160;|&#xA0;|<br\\b|<\\/))`
+      : `(?:<a\\b[^>]*>\\s*#\\d+(?:\\s*楼)?\\s*<\\/a>|#\\d+(?:\\s*楼)?(?=$|[\\s,，:：;；!！?？)\\]）】」"'<>]|&nbsp;|&#160;|&#xA0;|<br\\b|<\\/))`;
+    const mentionLinkPattern = `(?:@${wsNbsp}*)?<a\\b[^>]*\\bhref=["'](?:https?:\\/\\/[^"']*)?\\/(?:member|u)\\/${hrefAuthorAlt}(?:["'/?#][^"']*)?["'][^>]*>(?:(?!<\\/?a\\b)[\\s\\S])*?<\\/a>`;
+    const discourseMentionPattern = `(?:@${wsNbsp}*)?<a\\b[^>]*\\bclass=["'][^"']*\\bmention\\b[^"']*["'][^>]*>${wsNbsp}*(?:@${wsNbsp}*)?${escapedAuthor}${wsNbsp}*<\\/a>`;
+    const plainMentionPattern = `@${wsNbsp}*${escapedAuthor}(?=$|[\\s,，:：;；!！?？)\\]）】」"'<>]|&nbsp;|&#160;|&#xA0;|#|<br\\b|<\\/)`;
+    const anyMentionPattern = `(?:${mentionLinkPattern}|${discourseMentionPattern}|${plainMentionPattern})`;
+
+    const mentionFirstRe = new RegExp(
+      `^(?:${anyMentionPattern})(?:${wsNbsp}*(?:${floorPattern}))?(?:${wsNbsp}*[,，:：]${wsNbsp}*|${wsNbsp}*<br\\s*\\/?>${wsNbsp}*|${wsNbsp}*)`,
+      "i"
+    );
+    const floorFirstRe = new RegExp(
+      `^(?:${floorPattern})${wsNbsp}*(?:${anyMentionPattern})(?:${wsNbsp}*[,，:：]${wsNbsp}*|${wsNbsp}*<br\\s*\\/?>${wsNbsp}*|${wsNbsp}*)`,
+      "i"
+    );
+
+    let stripped = "";
+    if (floorFirstRe.test(rest)) {
+      stripped = rest.replace(floorFirstRe, "");
+    } else if (mentionFirstRe.test(rest)) {
+      stripped = rest.replace(mentionFirstRe, "");
+    } else {
+      return raw;
+    }
+
+    // Drop any empty inline/paragraph wrapper immediately closed after stripping.
+    while (true) {
+      const openEndMatch = lead.match(/(<(p|span|strong|b|em)\b[^>]*>(?:\s|&nbsp;|&#160;|&#xA0;)*)$/i);
+      if (!openEndMatch) break;
+      const closeStartRe = new RegExp(`^(?:\\s|&nbsp;|&#160;|&#xA0;|<br\\s*\\/?>)*<\\/${openEndMatch[2]}\\b[^>]*>(?:\\s|&nbsp;|&#160;|&#xA0;|<br\\s*\\/?>)*`, "i");
+      if (!closeStartRe.test(stripped)) break;
+      lead = lead.slice(0, lead.length - openEndMatch[1].length);
+      stripped = stripped.replace(closeStartRe, "");
+    }
+
+    const candidate = `${lead}${stripped.replace(/^(?:\s|&nbsp;|&#160;|&#xA0;|<br\s*\/?>)+/i, "")}`;
+    const remainingText = candidate
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&(?:nbsp|#160|#xA0);/gi, " ")
+      .trim();
+    const hasRichContent = /<(?:img|video|audio|iframe|svg|canvas|table|pre|blockquote)\b/i.test(candidate);
+    if (!remainingText && !hasRichContent) {
+      return raw;
+    }
+    return candidate;
+  }
+
   function replyBodyHtml(post, hasReplyIndicator) {
     const cooked = String(post?.cooked || post?.content || "");
     if (!IS_V2EX) {
       if (IS_LINUXDO) {
+        let result = cooked;
+        if (hasReplyIndicator) {
+          const targetAuthor = String(post?.reply_to_user?.username || "").trim();
+          const targetFloor = Number(post?.reply_to_post_number) || 0;
+          if (targetAuthor) {
+            result = stripLeadingReplyPrefixHtml(result, targetAuthor, targetFloor);
+          }
+        }
         const banner = solvedBannerHtml(post);
-        return banner ? banner + cooked : cooked;
+        return banner ? banner + result : result;
       }
       return cooked;
     }
     let result = cooked;
 
-    if (hasReplyIndicator && post?.is_explicit_reply) {
+    if (hasReplyIndicator && (post?.is_explicit_reply || post?.reply_to_user)) {
       const reference = post.replyReference || extractReferencedReply(cooked);
       const author = String(reference?.author || post?.reply_to_user?.username || "").trim();
+      const floor = Number(reference?.floor || post?.reply_to_floor) || 0;
       if (author) {
-        const escapedAuthor = author.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const leadingContent = "(\\s*(?:<p\\b[^>]*>\\s*)?)";
-        const memberLink = new RegExp(
-          `^${leadingContent}(?:@\\s*)?<a\\s+[^>]*href=["']\\/member\\/${escapedAuthor}(?:["'/?#]|$)[^>]*>(?:@\\s*)?[^<]*<\\/a>(?:\\s*#\\d+\\s*(?:楼)?)?\\s*`,
-          "i"
-        );
-        const plainMention = new RegExp(
-          `^${leadingContent}@\\s*${escapedAuthor}(?=\\s|#|<br\\s*\\/?\\s*>|<\\/p>|$)(?:\\s*#\\d+\\s*(?:楼)?)?\\s*`,
-          "i"
-        );
-
         // The reply indicator already identifies the recipient, so omit the duplicated leading mention.
-        result = result.replace(memberLink, "$1").replace(plainMention, "$1");
+        result = stripLeadingReplyPrefixHtml(result, author, floor);
       }
     }
     return linkifyV2exFloorMentions(result);

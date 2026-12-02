@@ -16385,3 +16385,156 @@ test("Test 209: Alt+H shortcut toggles chat detail avatar visibility across WeCo
   viewMode = "native";
   assert.strictEqual(toggleFn(), false, "must ignore shortcut in native view mode");
 });
+
+test("Test 210: replyBodyHtml strips redundant leading mentions and floor tags when reply header is shown", () => {
+  const vm = require("node:vm");
+
+  function sliceFn(source, name) {
+    const marker = `  function ${name}(`;
+    const start = source.indexOf(marker);
+    assert.ok(start >= 0, `must locate function ${name}`);
+    let depth = 0;
+    let inBody = false;
+    for (let i = start; i < source.length; i++) {
+      const ch = source[i];
+      if (ch === "{") {
+        depth++;
+        inBody = true;
+      } else if (ch === "}" && inBody) {
+        depth--;
+        if (depth === 0) {
+          return source.slice(start, i + 1);
+        }
+      }
+    }
+    throw new Error(`unclosed function ${name}`);
+  }
+
+  const fnCode = [
+    sliceFn(scriptContent, "extractReferencedReply"),
+    sliceFn(scriptContent, "stripLeadingReplyPrefixHtml"),
+    sliceFn(scriptContent, "replyBodyHtml"),
+  ].join("\n");
+
+  function compileForSite(isV2ex) {
+    const ctx = {
+      IS_V2EX: isV2ex,
+      IS_LINUXDO: !isV2ex,
+      solvedBannerHtml: () => "",
+      linkifyV2exFloorMentions: (html) => html,
+      decodeURIComponent,
+      encodeURIComponent,
+    };
+    vm.runInNewContext(`${fnCode}\nthis.replyBodyHtml = replyBodyHtml;`, ctx);
+    return ctx.replyBodyHtml;
+  }
+
+  const v2exReplyBodyHtml = compileForSite(true);
+  const linuxdoReplyBodyHtml = compileForSite(false);
+
+  // V2EX screenshot case 1: @<a> + linked #15
+  assert.strictEqual(
+    v2exReplyBodyHtml(
+      {
+        is_explicit_reply: true,
+        reply_to_user: { username: "EchoWhale" },
+        reply_to_floor: 15,
+        cooked: '@<a href="/member/EchoWhale">EchoWhale</a> <a href="#reply15">#15</a> 看下 LoopForge',
+      },
+      true
+    ),
+    "看下 LoopForge"
+  );
+
+  // V2EX screenshot case 2: full origin URL + &nbsp; + wrapper div/p
+  assert.strictEqual(
+    v2exReplyBodyHtml(
+      {
+        is_explicit_reply: true,
+        reply_to_user: { username: "EchoWhale" },
+        reply_to_floor: 15,
+        cooked: '<div class="markdown_body"><p>@<a href="https://www.v2ex.com/member/EchoWhale">EchoWhale</a>&nbsp;subagent，每个 agent 都可以指定</p></div>',
+      },
+      true
+    ),
+    '<div class="markdown_body"><p>subagent，每个 agent 都可以指定</p></div>'
+  );
+
+  // V2EX #floor before @mention and trailing colon/comma
+  assert.strictEqual(
+    v2exReplyBodyHtml(
+      {
+        is_explicit_reply: true,
+        reply_to_user: { username: "Sec7ret" },
+        reply_to_floor: 15,
+        cooked: "#15 @Sec7ret：余额 0 呢",
+      },
+      true
+    ),
+    "余额 0 呢"
+  );
+
+  // V2EX standalone mention paragraph followed by another paragraph
+  assert.strictEqual(
+    v2exReplyBodyHtml(
+      {
+        is_explicit_reply: true,
+        reply_to_user: { username: "Mercury333" },
+        cooked: '<p>@<a href="/member/Mercury333">Mercury333</a></p><p>可能漏了，再看一下</p>',
+      },
+      true
+    ),
+    "<p>可能漏了，再看一下</p>"
+  );
+
+  // Preserve middle-of-sentence mentions and preserve leading mentions when no header indicator
+  assert.strictEqual(
+    v2exReplyBodyHtml(
+      {
+        is_explicit_reply: true,
+        reply_to_user: { username: "EchoWhale" },
+        cooked: '同意 @<a href="/member/EchoWhale">EchoWhale</a> 的看法',
+      },
+      true
+    ),
+    '同意 @<a href="/member/EchoWhale">EchoWhale</a> 的看法'
+  );
+  assert.strictEqual(
+    v2exReplyBodyHtml(
+      {
+        is_explicit_reply: true,
+        reply_to_user: { username: "EchoWhale" },
+        cooked: '@<a href="/member/EchoWhale">EchoWhale</a> #15 看下',
+      },
+      false
+    ),
+    '@<a href="/member/EchoWhale">EchoWhale</a> #15 看下'
+  );
+
+  // Guard against turning mention-only posts completely empty
+  assert.strictEqual(
+    v2exReplyBodyHtml(
+      {
+        is_explicit_reply: true,
+        reply_to_user: { username: "EchoWhale" },
+        reply_to_floor: 15,
+        cooked: '@<a href="/member/EchoWhale">EchoWhale</a> #15',
+      },
+      true
+    ),
+    '@<a href="/member/EchoWhale">EchoWhale</a> #15'
+  );
+
+  // Linux DO Discourse leading mention link
+  assert.strictEqual(
+    linuxdoReplyBodyHtml(
+      {
+        reply_to_user: { username: "EchoWhale" },
+        reply_to_post_number: 15,
+        cooked: '<p><a class="mention" href="/u/echowhale">@EchoWhale</a> 别用 gemini 验收</p>',
+      },
+      true
+    ),
+    "<p>别用 gemini 验收</p>"
+  );
+});
