@@ -16668,3 +16668,99 @@ test("Test 216: Zhihu child more-replies button aligns at the left branch endpoi
     "must suppress dangling branch ::before when no rendered child messages exist"
   );
 });
+
+test("Test 217: Zhihu list pagination clears loading status after appending, terminates when exhausted, and recovers on timeout", async () => {
+  const vm = require("node:vm");
+  const start = scriptContent.indexOf("  function getListStatusMeta(");
+  const end = scriptContent.indexOf("  /** 中栏 chips 计数", start);
+  const loadStart = scriptContent.indexOf("  async function withTimeout(");
+  const loadEnd = scriptContent.indexOf("  /* ============================== 右栏：聊天详情", loadStart);
+  assert.ok(start > 0 && end > start && loadStart > 0 && loadEnd > loadStart, "must locate list status and loadMoreList helpers");
+
+  const statusEl = {
+    textContent: "下拉或点击加载更多…",
+    className: "wecom-list-status is-clickable",
+    classList: {
+      remove() { statusEl.className = "wecom-list-status"; },
+      add() { statusEl.className = "wecom-list-status is-clickable"; },
+    },
+    insertAdjacentHTML() {},
+  };
+  const bodyEl = {
+    querySelector(sel) {
+      if (sel === ".wecom-list-status") return statusEl;
+      if (sel === ".wecom-conv") return {};
+      return null;
+    },
+    insertAdjacentHTML() {},
+  };
+  const listState = {
+    apiPath: "/",
+    topics: [{ id: "q1" }],
+    usersById: {},
+    loading: false,
+    moreUrl: "zhihu_offset_1",
+    zhihuOffset: 1,
+    requestSerial: 0,
+  };
+  const zhihuRecommendPool = [];
+  let feedMode = "fresh";
+
+  const ctx = {
+    IS_ZHIHU: true,
+    IS_JUEJIN: false,
+    IS_V2EX: false,
+    listState,
+    zhihuRecommendPool,
+    document: {
+      querySelector(sel) {
+        if (sel === ".wecom-list-body") return bodyEl;
+        if (sel === ".wecom-list-status") return statusEl;
+        return null;
+      },
+    },
+    convRowHtml: (t) => `<div class="wecom-conv" data-topic-id="${t.id}"></div>`,
+    escapeHtml: (s) => String(s ?? ""),
+    syncListChips() {},
+    syncListActive() {},
+    syncRail() {},
+    fetchZhihuRecommendList: async (offset) => {
+      if (feedMode === "fresh") return [{ id: `q_${offset + 1}` }];
+      if (feedMode === "empty") return [];
+      throw new Error("timeout");
+    },
+    setTimeout,
+    clearTimeout,
+    console: { error() {} },
+  };
+  const code = [scriptContent.slice(start, end), scriptContent.slice(loadStart, loadEnd)].join("\n");
+  vm.runInNewContext(`${code}\nthis.loadMoreList = loadMoreList;`, ctx);
+
+  // 1. Fresh items appended -> status must reset from "正在加载更多…" back to "下拉或点击加载更多…"
+  await ctx.loadMoreList();
+  assert.strictEqual(listState.loading, false, "loading flag must reset after pagination");
+  assert.strictEqual(listState.topics.length, 2, "must append fresh topic");
+  assert.strictEqual(statusEl.textContent, "下拉或点击加载更多…", "must clear 正在加载更多… after items append");
+  assert.ok(statusEl.className.includes("is-clickable"), "status bar must become clickable again");
+
+  // 2. Empty response & no unseen pool items -> clear moreUrl and show "没有更多了"
+  feedMode = "empty";
+  await ctx.loadMoreList();
+  assert.strictEqual(listState.loading, false, "loading flag must reset on exhausted feed");
+  assert.strictEqual(listState.moreUrl, null, "moreUrl must clear to null when no new topics exist");
+  assert.strictEqual(statusEl.textContent, "没有更多了", "must display 没有更多了 instead of looping loading state");
+
+  // 3. Error recovery -> reset loading and show clickable retry
+  listState.moreUrl = "zhihu_offset_2";
+  feedMode = "error";
+  await ctx.loadMoreList();
+  assert.strictEqual(listState.loading, false, "loading flag must reset on error");
+  assert.strictEqual(statusEl.textContent, "加载失败，点击重试", "must show clickable retry message on failure");
+
+  // 4. Tier 3 rankOffset advances beyond 0
+  assert.ok(
+    scriptContent.includes("const rankOffset = Math.floor(domainIndex / 9) * 30;") &&
+    scriptContent.includes("/api/v4/creators/rank/hot?domain=${domain}&limit=30&offset=${rankOffset}"),
+    "Tier 3 creators rank hot fallback must paginate rankOffset instead of repeating offset=0"
+  );
+});

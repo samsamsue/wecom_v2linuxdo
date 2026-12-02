@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.91
+// @version      0.8.92
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25859,7 +25859,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.91";
+  const SCRIPT_VERSION = "0.8.92";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -30310,21 +30310,23 @@ ${replySectionGuide}
       return zhihuRecommendPool.slice(offset, offset + 20);
     }
 
-    // Tier 3: Creators rank hot API (targeted domain corresponding to offset, fast single call)
+    // Tier 3: Creators rank hot API (targeted domain and progressive offset)
     if (zhihuRecommendPool.length <= offset + 10) {
       try {
-        const domain = (Math.floor(offset / 20)) % 9;
+        const domainIndex = Math.floor(offset / 20);
+        const domain = domainIndex % 9;
+        const rankOffset = Math.floor(domainIndex / 9) * 30;
         let rankResp = null;
         if (client && typeof client.get === "function") {
           try {
-            const p = client.get(`/api/v4/creators/rank/hot?domain=${domain}&limit=30&offset=0`);
+            const p = client.get(`/api/v4/creators/rank/hot?domain=${domain}&limit=30&offset=${rankOffset}`);
             const r = p && typeof p.then === "function" ? await p : p;
             rankResp = r?.data || r;
           } catch (_) {}
         }
         if (!rankResp) {
           try {
-            rankResp = await zhihuApi(`/api/v4/creators/rank/hot?domain=${domain}&limit=30&offset=0`);
+            rankResp = await zhihuApi(`/api/v4/creators/rank/hot?domain=${domain}&limit=30&offset=${rankOffset}`);
           } catch (_) {
             rankResp = null;
           }
@@ -37533,10 +37535,7 @@ ${replySectionGuide}
     return `<span class="wecom-conv-avatar is-group">${cells.join("")}</span>`;
   }
 
-  function renderListRows() {
-    const body = document.querySelector(".wecom-list-body");
-    if (!body) return;
-    const usersById = listState.usersById || {};
+  function getListStatusMeta() {
     const isNotifs = typeof listState.apiPath === "string" && (listState.apiPath.startsWith("/notifications") || listState.apiPath.startsWith("/notification"));
     const isHot = IS_ZHIHU && (listState.apiPath === "/hot" || listState.apiPath?.includes("hot"));
     const emptyNotice = isNotifs
@@ -37547,9 +37546,20 @@ ${replySectionGuide}
     const statusText = listState.loading && listState.topics.length > 0
       ? "正在加载更多…"
       : (listState.moreUrl ? "下拉或点击加载更多…" : emptyNotice);
+    return {
+      statusText,
+      clickable: Boolean(listState.moreUrl && !listState.loading)
+    };
+  }
+
+  function renderListRows() {
+    const body = document.querySelector(".wecom-list-body");
+    if (!body) return;
+    const usersById = listState.usersById || {};
+    const { statusText, clickable } = getListStatusMeta();
     body.innerHTML =
       listState.topics.map((t) => convRowHtml(t, usersById)).join("") +
-      `<div class="wecom-list-status ${listState.moreUrl && !listState.loading ? "is-clickable" : ""}">${escapeHtml(statusText)}</div>`;
+      `<div class="wecom-list-status ${clickable ? "is-clickable" : ""}">${escapeHtml(statusText)}</div>`;
     syncListChips();
     syncListActive();
     if (typeof syncWheelHudOnReset === "function") {
@@ -37564,16 +37574,7 @@ ${replySectionGuide}
     const body = document.querySelector(".wecom-list-body");
     if (!body) return;
     const usersById = listState.usersById || {};
-    const isNotifs = typeof listState.apiPath === "string" && (listState.apiPath.startsWith("/notifications") || listState.apiPath.startsWith("/notification"));
-    const isHot = IS_ZHIHU && (listState.apiPath === "/hot" || listState.apiPath?.includes("hot"));
-    const emptyNotice = isNotifs
-      ? (listState.topics.length ? "没有更多提醒了" : "暂无未读提醒")
-      : (isHot
-        ? `已加载全部热榜（共 ${listState.topics.length} 条）`
-        : (listState.topics.length ? "没有更多了" : ""));
-    const statusText = listState.loading && listState.topics.length > 0
-      ? "正在加载更多…"
-      : (listState.moreUrl ? "下拉或点击加载更多…" : emptyNotice);
+    const { statusText, clickable } = getListStatusMeta();
 
     const statusEl = body.querySelector(".wecom-list-status");
     if (!statusEl && !body.querySelector(".wecom-conv")) {
@@ -37593,11 +37594,11 @@ ${replySectionGuide}
     const currentStatusEl = body.querySelector(".wecom-list-status");
     if (currentStatusEl) {
       currentStatusEl.textContent = statusText;
-      currentStatusEl.className = "wecom-list-status " + (listState.moreUrl && !listState.loading ? "is-clickable" : "");
+      currentStatusEl.className = "wecom-list-status " + (clickable ? "is-clickable" : "");
     } else {
       body.insertAdjacentHTML(
         "beforeend",
-        '<div class="wecom-list-status ' + (listState.moreUrl && !listState.loading ? "is-clickable" : "") + '">' + escapeHtml(statusText) + '</div>'
+        '<div class="wecom-list-status ' + (clickable ? "is-clickable" : "") + '">' + escapeHtml(statusText) + '</div>'
       );
     }
 
@@ -38087,6 +38088,29 @@ ${replySectionGuide}
     }
   }
 
+  async function withTimeout(promise, ms, timeoutMsg = "请求超时") {
+    let timer = null;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(timeoutMsg)), ms);
+        })
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function syncListStatusIfStuckLoading() {
+    if (listState.loading) return;
+    const statusEl = document.querySelector(".wecom-list-status");
+    if (!statusEl || statusEl.textContent !== "正在加载更多…") return;
+    const { statusText, clickable } = getListStatusMeta();
+    statusEl.textContent = statusText;
+    statusEl.className = "wecom-list-status " + (clickable ? "is-clickable" : "");
+  }
+
   async function loadMoreList() {
     if (!listState.moreUrl || listState.loading) return;
     if (IS_ZHIHU) {
@@ -38109,32 +38133,41 @@ ${replySectionGuide}
       }
       try {
         const offset = listState.zhihuOffset || listState.topics.length || 0;
-        let freshRaw = await fetchZhihuRecommendList(offset);
+        let freshRaw = await withTimeout(fetchZhihuRecommendList(offset), 12000, "知乎列表加载超时");
         if (requestSerial !== listState.requestSerial) return;
         const existing = new Set(listState.topics.map((t) => String(t.id)));
-        let fresh = freshRaw.filter((t) => !existing.has(String(t.id)));
+        let fresh = (Array.isArray(freshRaw) ? freshRaw : []).filter((t) => t && !existing.has(String(t.id)));
 
         // If current slice was already in existing topics, auto-advance to next batch
         if (fresh.length === 0 && freshRaw.length > 0) {
           const nextOffset = offset + freshRaw.length;
-          const nextRaw = await fetchZhihuRecommendList(nextOffset);
+          const nextRaw = await withTimeout(fetchZhihuRecommendList(nextOffset), 12000, "知乎列表加载超时");
           if (requestSerial !== listState.requestSerial) return;
-          const nextFresh = nextRaw.filter((t) => !existing.has(String(t.id)));
+          const nextFresh = (Array.isArray(nextRaw) ? nextRaw : []).filter((t) => t && !existing.has(String(t.id)));
           if (nextFresh.length > 0) {
             fresh = nextFresh;
             freshRaw = freshRaw.concat(nextRaw);
           }
         }
 
+        // Pull unseen items from memory pool (e.g. when offset jumped past pool size on /follow, /explore, /waiting)
+        if (fresh.length === 0 && zhihuRecommendPool.length > 0) {
+          fresh = zhihuRecommendPool.filter((t) => t && !existing.has(String(t.id))).slice(0, 20);
+        }
+
         if (fresh.length > 0) {
           listState.topics = listState.topics.concat(fresh);
+          listState.zhihuOffset = Math.max(offset + freshRaw.length, listState.topics.length);
+          listState.moreUrl = `zhihu_offset_${listState.zhihuOffset}`;
+        } else {
+          listState.moreUrl = null;
         }
-        listState.zhihuOffset = offset + freshRaw.length;
-        listState.moreUrl = freshRaw.length > 0 ? `zhihu_offset_${listState.zhihuOffset}` : `zhihu_offset_${offset}`;
+        if (requestSerial === listState.requestSerial) listState.loading = false;
         appendListRows(fresh);
         syncRail();
       } catch (error) {
         if (requestSerial === listState.requestSerial) {
+          listState.loading = false;
           console.error("[zhihu-wecom] load more failed", error);
           const statusEl = document.querySelector(".wecom-list-status");
           if (statusEl) {
@@ -38143,7 +38176,10 @@ ${replySectionGuide}
           }
         }
       } finally {
-        if (requestSerial === listState.requestSerial) listState.loading = false;
+        if (requestSerial === listState.requestSerial) {
+          listState.loading = false;
+          syncListStatusIfStuckLoading();
+        }
       }
       return;
     }
@@ -38168,10 +38204,12 @@ ${replySectionGuide}
         listState.juejinCursor = res.cursor;
         listState.juejinHasMore = res.hasMore;
         listState.moreUrl = res.hasMore ? `juejin_cursor_${res.cursor}` : null;
+        if (requestSerial === listState.requestSerial) listState.loading = false;
         appendListRows(fresh);
         syncRail();
       } catch (error) {
         if (requestSerial === listState.requestSerial) {
+          listState.loading = false;
           console.error("[juejin-wecom] load more pins failed", error);
           const statusEl = document.querySelector(".wecom-list-status");
           if (statusEl) {
@@ -38180,7 +38218,10 @@ ${replySectionGuide}
           }
         }
       } finally {
-        if (requestSerial === listState.requestSerial) listState.loading = false;
+        if (requestSerial === listState.requestSerial) {
+          listState.loading = false;
+          syncListStatusIfStuckLoading();
+        }
       }
       return;
     }
@@ -38229,10 +38270,12 @@ ${replySectionGuide}
         if (accumulatedFresh.length > 0) {
           listState.topics = listState.topics.concat(accumulatedFresh);
         }
+        if (requestSerial === listState.requestSerial) listState.loading = false;
         appendListRows(accumulatedFresh);
         syncRail();
       } catch (error) {
         if (requestSerial === listState.requestSerial) {
+          listState.loading = false;
           console.error("[v2ex-wecom] load more topics failed", error);
           const statusEl = document.querySelector(".wecom-list-status");
           if (statusEl) {
@@ -38241,7 +38284,10 @@ ${replySectionGuide}
           }
         }
       } finally {
-        if (requestSerial === listState.requestSerial) listState.loading = false;
+        if (requestSerial === listState.requestSerial) {
+          listState.loading = false;
+          syncListStatusIfStuckLoading();
+        }
       }
       return;
     }
@@ -38255,9 +38301,11 @@ ${replySectionGuide}
     try {
       const data = await api(listState.moreUrl);
       if (requestSerial !== listState.requestSerial) return;
+      listState.loading = false;
       applyListJson(data, true);
     } catch (error) {
       if (requestSerial === listState.requestSerial) {
+        listState.loading = false;
         console.error("[linuxdo-wecom] load more topics failed", error);
         const statusEl = document.querySelector(".wecom-list-status");
         if (statusEl) {
@@ -38266,7 +38314,10 @@ ${replySectionGuide}
         }
       }
     } finally {
-      if (requestSerial === listState.requestSerial) listState.loading = false;
+      if (requestSerial === listState.requestSerial) {
+        listState.loading = false;
+        syncListStatusIfStuckLoading();
+      }
     }
   }
 
