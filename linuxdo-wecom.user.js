@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.103
+// @version      0.8.104
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25849,7 +25849,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.103";
+  const SCRIPT_VERSION = "0.8.104";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -31089,8 +31089,45 @@ ${replySectionGuide}
   }
 
   async function fetchZhihuTopicData(topicId, signal) {
-    const isArticle = String(topicId).startsWith("p_");
-    let rawId = isArticle ? String(topicId).slice(2) : String(topicId);
+    const tidStr = String(topicId || "").trim();
+    const matchedNotif = typeof listState !== "undefined" && Array.isArray(listState.topics)
+      ? listState.topics.find((t) => String(t?.id || "") === tidStr)
+      : null;
+    if (tidStr.startsWith("notif_")) {
+      const m = matchedNotif || {};
+      const title = m.title || "知乎通知";
+      const author = m.last_poster_username || m.v2ex_author || "知乎系统";
+      const avatar = m.v2ex_avatar || m.avatar_template || "";
+      const detail = m.notification_text || m.raw_content || title;
+      const openUrl = m.open_url || "https://www.zhihu.com/notifications";
+      const postId = `zhihu_notif_${tidStr}`;
+      return {
+        id: tidStr,
+        title,
+        slug: "notif",
+        zhihu_type: "notif",
+        zhihu_has_more: false,
+        posts_count: 1,
+        reply_count: 0,
+        post_stream: {
+          stream: [postId],
+          posts: [{
+            id: postId,
+            post_number: 1,
+            username: author,
+            name: author,
+            avatar_template: avatar,
+            cooked: `<div class="wecom-msg-body"><p><strong>${escapeHtml(title)}</strong></p><p>${escapeHtml(detail)}</p><p style="margin-top:8px;"><a href="${escapeHtml(openUrl)}" target="_blank" rel="noopener noreferrer">前往原站查看 ↗</a></p></div>`,
+            created_at: m.created_at ? new Date(m.created_at).toISOString() : new Date().toISOString(),
+            like_count: 0,
+            liked: false,
+            is_op: true
+          }]
+        }
+      };
+    }
+    const isArticle = tidStr.startsWith("p_");
+    let rawId = isArticle ? tidStr.slice(2) : tidStr;
     const initial = getZhihuInitialData();
 
     let question = !isArticle ? initial?.initialState?.entities?.questions?.[rawId] : null;
@@ -31361,60 +31398,219 @@ ${replySectionGuide}
     };
   }
 
-  async function fetchZhihuNotifications() {
-    try {
-      const resp = await zhihuApi("/api/v4/notifications/v2/timeline?limit=25");
-      const items = resp?.data || [];
-      if (Array.isArray(items) && items.length > 0) {
-        return items.map((item, idx) => {
-          const actionText = item.action_text || item.content_title || item.title || "知乎通知";
-          const op = item.operators?.[0] || {};
-          const author = op.name || "知友";
-          const avatar = op.avatar_url || "";
-          const target = item.target || {};
-          const linkStr = String(item.link || target.url || "");
-          const qMatch = linkStr.match(/question\/(\d+)/);
-          const pMatch = linkStr.match(/\/p\/([0-9a-zA-Z_-]+)/);
-          const isArt = Boolean(pMatch || target.type === "article");
-          const rawId = isArt ? (pMatch ? pMatch[1] : (target.id || String(idx))) : (qMatch ? qMatch[1] : (target.question?.id || target.id || String(idx)));
-          const topicId = isArt ? `p_${rawId}` : String(rawId);
-          let notifType = "reply";
-          let notifLabel = "回复";
-          const rawType = String(item.action_type || "").toUpperCase();
-          if (rawType.includes("VOTE") || rawType.includes("LIKE") || rawType.includes("THANK")) {
-            notifType = "thank";
-            notifLabel = "赞同";
-          } else if (rawType.includes("FOLLOW")) {
-            notifType = "fav";
-            notifLabel = "关注";
-          } else if (rawType.includes("INVITE")) {
-            notifType = "mention";
-            notifLabel = "邀请";
-          } else if (rawType.includes("COMMENT")) {
-            notifType = "reply";
-            notifLabel = "评论";
-          }
-          return {
-            id: topicId,
-            title: target.title || target.question?.title || actionText,
-            raw_content: actionText,
-            last_poster_username: author,
-            v2ex_author: author,
-            v2ex_avatar: avatar,
-            avatar_template: avatar,
-            node_name: "通知",
-            notif_type: notifType,
-            notif_label: notifLabel,
-            notification_text: `${author} ${actionText}`,
-            posts_count: 1,
-            reply_count: 0,
-            bumped_at: (item.created || Date.now() / 1000) * 1000,
-            created_at: (item.created || Date.now() / 1000) * 1000,
-            slug: isArt ? "article" : "question"
-          };
-        });
+  function stripZhihuNotifHtml(raw) {
+    return String(raw || "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function mapZhihuNotificationItemToTopic(item, idx = 0) {
+    if (!item || typeof item !== "object") return null;
+    const contentObj = item.content && typeof item.content === "object" ? item.content : {};
+    const headObj = item.head && typeof item.head === "object" ? item.head : {};
+    const bodyObj = item.body && typeof item.body === "object" ? item.body : {};
+    const target = item.target && typeof item.target === "object" ? item.target : {};
+    let attachObj = {};
+    if (typeof item.attach_info === "string" && item.attach_info.trim().startsWith("{")) {
+      try { attachObj = JSON.parse(item.attach_info); } catch (_) {}
+    } else if (item.attach_info && typeof item.attach_info === "object") {
+      attachObj = item.attach_info;
+    }
+
+    const op =
+      item.actors?.[0] ||
+      item.actor ||
+      item.operators?.[0] ||
+      item.operator ||
+      contentObj.actors?.[0] ||
+      contentObj.actor ||
+      headObj.actor ||
+      item.sender ||
+      item.author ||
+      target.author ||
+      {};
+    const headHtml = typeof headObj.content === "string" ? headObj.content : "";
+    const rawContentHtml = typeof item.content === "string" ? item.content : (contentObj.text || contentObj.content || "");
+    const bodyTextHtml = typeof bodyObj.text === "string" ? bodyObj.text : (bodyObj.content || "");
+    const rawText = stripZhihuNotifHtml(
+      item.action_text ||
+      contentObj.text ||
+      headHtml ||
+      bodyTextHtml ||
+      rawContentHtml ||
+      item.text ||
+      ""
+    );
+    const subText = stripZhihuNotifHtml(
+      contentObj.sub_text ||
+      bodyObj.sub_text ||
+      (headHtml && bodyTextHtml ? bodyTextHtml : "") ||
+      item.sub_text ||
+      target.excerpt ||
+      ""
+    );
+    const author =
+      op.name ||
+      item.authorName ||
+      stripZhihuNotifHtml(item.actor_name || contentObj.actor_name || "") ||
+      (rawText.match(/^([^\s:：]+)\s+(?:赞同|赞了|评论|回复|关注|邀请|收藏|提到了|回答了)/)?.[1]) ||
+      "知乎通知";
+    const avatar =
+      op.avatar_url ||
+      op.avatarUrl ||
+      headObj.avatar_url ||
+      headObj.avatars?.[0] ||
+      item.authorAvatar ||
+      "";
+
+    const candidateLinks = [
+      item.target_link,
+      item.link,
+      item.url,
+      contentObj.target_link,
+      contentObj.link,
+      contentObj.url,
+      headObj.target_link,
+      bodyObj.target_link,
+      bodyObj.link,
+      target.url,
+      target.link,
+      target.target_link,
+      attachObj.target_link,
+      attachObj.url
+    ];
+    for (const htmlPiece of [headHtml, rawContentHtml, bodyTextHtml, item.action_text, item.title]) {
+      const m = String(htmlPiece || "").match(/href=["']([^"']+)["']/gi);
+      if (m) {
+        m.forEach((h) => candidateLinks.push(h.replace(/^href=["']|["']$/gi, "")));
       }
-    } catch (_) {}
+    }
+    const linkStr = candidateLinks.filter(Boolean).join(" ");
+    const qMatch = linkStr.match(/(?:\/|zhihu:\/\/)question\/(\d+)/i);
+    const aMatch = linkStr.match(/(?:\/|zhihu:\/\/)answer\/(\d+)/i);
+    const pMatch = linkStr.match(/(?:\/p\/|zhihu:\/\/articles?\/)([0-9a-zA-Z_-]+)/i);
+
+    const targetType = String(target.type || attachObj.type || "").toLowerCase();
+    const validPositiveId = (val) => {
+      const s = String(val || "").trim();
+      return /^\d+$/.test(s) && Number(s) > 0 ? s : "";
+    };
+    const isArt = Boolean(pMatch || targetType === "article");
+    const questionId = qMatch ? qMatch[1] : (validPositiveId(target.question?.id) || validPositiveId(attachObj.question_id) || (targetType === "question" ? validPositiveId(target.id) : ""));
+    const answerId = aMatch ? aMatch[1] : (validPositiveId(attachObj.answer_id) || (targetType === "answer" ? validPositiveId(target.id) : ""));
+    const articleId = pMatch ? pMatch[1] : (validPositiveId(attachObj.article_id) || (targetType === "article" ? validPositiveId(target.id) : ""));
+
+    let topicId = "";
+    let slug = "question";
+    let isAnswer = false;
+    if (isArt && articleId) {
+      topicId = `p_${articleId}`;
+      slug = "article";
+    } else if (questionId) {
+      topicId = questionId;
+      slug = "question";
+    } else if (answerId) {
+      topicId = answerId;
+      slug = "answer";
+      isAnswer = true;
+    } else {
+      const fallbackRawId = String(item.id || item.notify_id || `${idx}_${item.created || item.created_time || Date.now()}`);
+      topicId = `notif_${fallbackRawId}`;
+      slug = "notif";
+    }
+
+    const firstHttpLink = candidateLinks.find((u) => typeof u === "string" && /^https?:\/\//i.test(u)) ||
+      (candidateLinks.find((u) => typeof u === "string" && u.startsWith("/")) ? `https://www.zhihu.com${candidateLinks.find((u) => typeof u === "string" && u.startsWith("/"))}` : "");
+    const openUrl = isArt && articleId
+      ? `https://zhuanlan.zhihu.com/p/${articleId}`
+      : (questionId
+        ? `https://www.zhihu.com/question/${questionId}${answerId ? `/answer/${answerId}` : ""}`
+        : (answerId ? `https://www.zhihu.com/answer/${answerId}` : (firstHttpLink || "https://www.zhihu.com/notifications")));
+
+    const titleText = stripZhihuNotifHtml(
+      target.title ||
+      target.question?.title ||
+      contentObj.title ||
+      contentObj.default_title ||
+      bodyObj.title ||
+      item.title ||
+      item.content_title ||
+      subText ||
+      rawText ||
+      "知乎通知"
+    );
+    const previewBody = subText || rawText || titleText;
+    const displayNotifText = (author && author !== "知乎通知" && !previewBody.startsWith(author))
+      ? `${author}: ${previewBody}`
+      : previewBody;
+
+    let notifType = "reply";
+    let notifLabel = "回复";
+    const typeHint = `${item.action_type || ""} ${item.type || ""} ${item.notification_type || ""} ${rawText}`.toUpperCase();
+    if (typeHint.includes("VOTE") || typeHint.includes("LIKE") || typeHint.includes("THANK") || rawText.includes("赞")) {
+      notifType = "thank";
+      notifLabel = "赞同";
+    } else if (typeHint.includes("FOLLOW") || rawText.includes("关注")) {
+      notifType = "fav";
+      notifLabel = "关注";
+    } else if (typeHint.includes("INVITE") || rawText.includes("邀请")) {
+      notifType = "mention";
+      notifLabel = "邀请";
+    } else if (typeHint.includes("COMMENT") || typeHint.includes("REPLY") || rawText.includes("评论") || rawText.includes("回复")) {
+      notifType = "reply";
+      notifLabel = "评论";
+    } else if (typeHint.includes("SYSTEM") || topicId.startsWith("notif_")) {
+      notifType = "system";
+      notifLabel = "提醒";
+    }
+
+    const rawTime = Number(item.created || item.created_time || item.updated_time || headObj.created || Date.now() / 1000);
+    const tsMs = rawTime > 1e12 ? rawTime : rawTime * 1000;
+    return {
+      id: topicId,
+      title: titleText.length > 60 ? `${titleText.slice(0, 60)}…` : titleText,
+      raw_content: previewBody,
+      last_poster_username: author,
+      v2ex_author: author,
+      v2ex_avatar: avatar,
+      avatar_template: avatar,
+      node_name: "通知",
+      notif_type: notifType,
+      notif_label: notifLabel,
+      notification_text: displayNotifText,
+      open_url: openUrl,
+      is_answer: isAnswer,
+      posts_count: 1,
+      reply_count: 0,
+      bumped_at: tsMs,
+      created_at: tsMs,
+      slug
+    };
+  }
+
+  async function fetchZhihuNotifications() {
+    for (const endpoint of [
+      "/api/v4/notifications/v3/timeline/entry/all?limit=25",
+      "/api/v4/notifications/v2/timeline?limit=25"
+    ]) {
+      try {
+        const resp = await zhihuApi(endpoint);
+        const items = resp?.data || [];
+        if (Array.isArray(items) && items.length > 0) {
+          const mapped = items.map(mapZhihuNotificationItemToTopic).filter(Boolean);
+          const hasRichItem = mapped.some((m) => !m.id.startsWith("notif_") || m.title !== "知乎通知");
+          if (hasRichItem || endpoint.includes("/v2/")) {
+            return mapped;
+          }
+        }
+      } catch (_) {}
+    }
 
     // Fallback: check DOM or initialData
     const initial = getZhihuInitialData();
@@ -31422,24 +31618,7 @@ ${replySectionGuide}
     if (notifs && typeof notifs === "object") {
       const list = Object.values(notifs);
       if (list.length > 0) {
-        return list.map((item, idx) => ({
-          id: String(item.targetId || idx),
-          title: item.title || "知乎通知",
-          raw_content: item.content || item.title || "",
-          last_poster_username: item.authorName || "知友",
-          v2ex_author: item.authorName || "知友",
-          v2ex_avatar: item.authorAvatar || "",
-          avatar_template: item.authorAvatar || "",
-          node_name: "通知",
-          notif_type: "reply",
-          notif_label: "提醒",
-          notification_text: item.content || item.title || "",
-          posts_count: 1,
-          reply_count: 0,
-          bumped_at: Date.now(),
-          created_at: Date.now(),
-          slug: "question"
-        }));
+        return list.map((item, idx) => mapZhihuNotificationItemToTopic(item, idx)).filter(Boolean);
       }
     }
     return [];
@@ -37691,7 +37870,7 @@ ${replySectionGuide}
           }
           if (subEl) subEl.textContent = "加载中…";
         }
-        if (location.pathname + location.search + location.hash !== href) {
+        if (location.pathname + location.search + location.hash !== href && (!IS_ZHIHU || !String(topicId).startsWith("notif_"))) {
           suppressHistoryApply = true;
           try {
             if (isNotifItem || alreadyHasNotifHistory) {
@@ -37897,6 +38076,7 @@ ${replySectionGuide}
   function topicHref(topic) {
     if (IS_ZHIHU) {
       const id = String(topic.id || "");
+      if (id.startsWith("notif_")) return topic.open_url || "/notifications";
       if (id.startsWith("p_")) return `/p/${id.slice(2)}`;
       if (topic.is_answer || topic.slug === "answer") return `/answer/${id}`;
       return `/question/${id}`;

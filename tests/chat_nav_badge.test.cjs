@@ -17513,3 +17513,78 @@ test("Juejin notifications render article/pin details or notification card in-ap
   assert.strictEqual(notifCard.slug, "notif");
   assert.ok(notifCard.post_stream.posts[0].cooked.includes("等级已提升"));
 });
+
+// Test 229: Zhihu notification parser handles v2/v3 schemas without /question/0 fallback or '资源不存在' PopState error
+test("mapZhihuNotificationItemToTopic and fetchZhihuTopicData parse rich notification fields and avoid invalid /question/0 routes", async () => {
+  const vm = require("node:vm");
+  const start = scriptContent.indexOf("  function stripZhihuNotifHtml(");
+  const end = scriptContent.indexOf("  async function fetchZhihuFollowList(", start);
+  const topicStart = scriptContent.indexOf("  async function fetchZhihuTopicData(");
+  const topicEnd = scriptContent.indexOf("  async function fetchZhihuNotifications()", topicStart);
+  assert.ok(start > 0 && end > start && topicStart > 0 && topicEnd > topicStart, "must locate Zhihu notification helpers");
+
+  const ctx = {
+    IS_ZHIHU: true,
+    listState: { topics: [] },
+    escapeHtml: (s) => String(s ?? ""),
+    getZhihuInitialData: () => null,
+    zhihuApi: async (endpoint) => {
+      if (endpoint.includes("v3")) {
+        return {
+          data: [
+            {
+              id: "n_v3_1",
+              type: "voteup",
+              created_time: 1730000000,
+              actors: [{ name: "张三", avatar_url: "https://picx.zhimg.com/u1.jpg" }],
+              content: {
+                title: "如何看待大模型发展？",
+                text: "<a href='https://www.zhihu.com/people/z3'>张三</a> 赞同了你的回答",
+                sub_text: "非常认同你的观点",
+                target_link: "https://www.zhihu.com/question/66554433/answer/11223344"
+              }
+            },
+            {
+              id: "n_v3_sys",
+              type: "system",
+              created_time: 1720000000,
+              head: { content: "知乎小管家：你的账号信用分已更新", avatar_url: "https://picx.zhimg.com/sys.jpg" },
+              body: { text: "查看盐值变化详情", target_link: "https://www.zhihu.com/notifications" }
+            }
+          ]
+        };
+      }
+      return { data: [] };
+    },
+    Promise, Date, String, Number, Boolean, Array, Object, RegExp
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(topicStart, topicEnd)}\n${scriptContent.slice(start, end)}\nthis.fetchZhihuNotifications = fetchZhihuNotifications;\nthis.fetchZhihuTopicData = fetchZhihuTopicData;\nthis.mapZhihuNotificationItemToTopic = mapZhihuNotificationItemToTopic;`,
+    ctx
+  );
+
+  const list = await ctx.fetchZhihuNotifications();
+  assert.strictEqual(list.length, 2);
+  assert.strictEqual(list[0].id, "66554433", "must extract real question ID instead of idx 0");
+  assert.strictEqual(list[0].last_poster_username, "张三");
+  assert.strictEqual(list[0].title, "如何看待大模型发展？");
+  assert.strictEqual(list[0].notif_label, "赞同");
+  assert.ok(list[0].notification_text.includes("非常认同你的观点"));
+
+  assert.strictEqual(list[1].id, "notif_n_v3_sys", "system/non-question notification must use notif_ prefix instead of 0/1/2");
+  assert.strictEqual(list[1].notif_label, "提醒");
+
+  // Verify notif_ card renders cleanly via fetchZhihuTopicData without triggering /question/0 fetch
+  ctx.listState.topics = list;
+  const notifCard = await ctx.fetchZhihuTopicData("notif_n_v3_sys");
+  assert.strictEqual(notifCard.slug, "notif");
+  assert.ok(notifCard.post_stream.posts[0].cooked.includes("查看盐值变化详情"));
+  assert.ok(notifCard.post_stream.posts[0].cooked.includes("前往原站查看 ↗"));
+
+  // Verify conv click handler does not push/dispatch Zhihu PopStateEvent for notif_ items
+  assert.ok(
+    scriptContent.includes('(!IS_ZHIHU || !String(topicId).startsWith("notif_"))'),
+    "conv click handler must guard Zhihu PopStateEvent against notif_ items"
+  );
+});
