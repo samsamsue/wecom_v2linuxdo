@@ -16538,3 +16538,33 @@ test("Test 210: replyBodyHtml strips redundant leading mentions and floor tags w
     "<p>别用 gemini 验收</p>"
   );
 });
+
+test("Test 211: nested reply header items and tree branch tick align vertically on center", () => {
+  assert.ok(
+    /\.wecom-reply-children \.wecom-msg-header,\s*\.wecom-msg-me \.wecom-reply-children \.wecom-msg-header \{\s*align-items: center !important;/.test(scriptContent),
+    "nested header must enforce align-items: center !important"
+  );
+
+  const metaCssMatch = scriptContent.match(
+    /\.wecom-reply-children \.wecom-msg-meta,\s*\.wecom-msg-me \.wecom-reply-children \.wecom-msg-meta \{[\s\S]*?\}/
+  );
+  assert.ok(metaCssMatch, "must define nested .wecom-msg-meta CSS");
+  assert.ok(metaCssMatch[0].includes("align-self: center !important;"), "nested meta timestamp/floor must center vertically inside header");
+  assert.ok(metaCssMatch[0].includes("align-items: center !important;"), "nested meta inner items must center vertically");
+
+  const ownMetaCssMatch = scriptContent.match(
+    /\.wecom-reply-children \.wecom-msg\.wecom-msg-me \.wecom-msg-meta \{[\s\S]*?\}/
+  );
+  assert.ok(ownMetaCssMatch, "must define own nested .wecom-msg-meta alignment override");
+  assert.ok(ownMetaCssMatch[0].includes("align-self: center !important;"), "own nested meta must also center vertically");
+
+  const branchL2Match = scriptContent.match(
+    /html:not\(\.wecom-thread-style-reddit\) \.wecom-reply-children \.wecom-reply-children > \.wecom-thread-node::before,[\s\S]*?\}/
+  );
+  assert.ok(branchL2Match && branchL2Match[0].includes("top: -6px;") && branchL2Match[0].includes("height: 16px;"), "depth-2+ branch arm bottom must align at 10px center of 20px header");
+
+  const branchL2FirstMatch = scriptContent.match(
+    /html:not\(\.wecom-thread-style-reddit\) \.wecom-reply-children \.wecom-reply-children > \.wecom-thread-node:first-child::before,[\s\S]*?\}/
+  );
+  assert.ok(branchL2FirstMatch && branchL2FirstMatch[0].includes("top: -3px;") && branchL2FirstMatch[0].includes("height: 13px;"), "depth-2+ first-child branch arm bottom must align at 10px center of 20px header");
+});
