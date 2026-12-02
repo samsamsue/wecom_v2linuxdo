@@ -11972,7 +11972,7 @@ test("Test 149: Zhihu child comment expansion button right alignment (v0.8.19)",
 test("Test 150: Category and group selection instant loading, loading skeleton, multi-channel Zhihu/Linux.do/V2EX routing, and retry support (v0.8.20)", () => {
   // 1. Version must be 0.8.20 or newer
   assert.ok(
-    /\/\/ @version\s+0\.8\.(?:2[0-9]|[3-9][0-9])/.test(scriptContent),
+    /\/\/ @version\s+0\.8\.(?:2[0-9]|[3-9][0-9]|\d{3,})/.test(scriptContent),
     "userscript version must be 0.8.20 or newer"
   );
 
@@ -12025,8 +12025,8 @@ test("Test 150: Category and group selection instant loading, loading skeleton, 
 test("Test 151: Removal of login dialog and unlogged popup intercept across all platforms (v0.8.24)", () => {
   const metaContent = fs.readFileSync(path.resolve(__dirname, "../linuxdo-wecom.meta.js"), "utf8");
   // 1. Version must be 0.8.24 or newer
-  assert.ok(/@version\s+0\.8\.(?:2[4-9]|[3-9][0-9])/.test(metaContent), "linuxdo-wecom.meta.js must be 0.8.24 or newer");
-  assert.ok(/@version\s+0\.8\.(?:2[4-9]|[3-9][0-9])/.test(scriptContent), "linuxdo-wecom.user.js must be 0.8.24 or newer");
+  assert.ok(/@version\s+0\.8\.(?:2[4-9]|[3-9][0-9]|\d{3,})/.test(metaContent), "linuxdo-wecom.meta.js must be 0.8.24 or newer");
+  assert.ok(/@version\s+0\.8\.(?:2[4-9]|[3-9][0-9]|\d{3,})/.test(scriptContent), "linuxdo-wecom.user.js must be 0.8.24 or newer");
 
   // 2. Login dialog functions must be removed
   assert.ok(!scriptContent.includes("function showWecomLoginDialog"), "showWecomLoginDialog must be removed");
@@ -12039,8 +12039,8 @@ test("Test 151: Removal of login dialog and unlogged popup intercept across all 
 test("Test 152: Smooth automatic infinite scroll loading for Zhihu comment discussion layer without manual buttons (v0.8.26)", () => {
   const metaContent = fs.readFileSync(path.resolve(__dirname, "../linuxdo-wecom.meta.js"), "utf8");
   // 1. Version 0.8.26 or newer
-  assert.ok(/@version\s+0\.8\.(2[6-9]|[3-9]\d)/.test(metaContent), "linuxdo-wecom.meta.js must be bumped to 0.8.26 or newer");
-  assert.ok(/@version\s+0\.8\.(2[6-9]|[3-9]\d)/.test(scriptContent), "linuxdo-wecom.user.js must be bumped to 0.8.26 or newer");
+  assert.ok(/@version\s+0\.8\.(2[6-9]|[3-9]\d|\d{3,})/.test(metaContent), "linuxdo-wecom.meta.js must be bumped to 0.8.26 or newer");
+  assert.ok(/@version\s+0\.8\.(2[6-9]|[3-9]\d|\d{3,})/.test(scriptContent), "linuxdo-wecom.user.js must be bumped to 0.8.26 or newer");
 
   // 2. CSS fixed min-height, overflow-anchor: none, and layout containment for bottom more container
   assert.ok(
@@ -12109,8 +12109,8 @@ test("Test 152: Smooth automatic infinite scroll loading for Zhihu comment discu
 test("Test 153: Smooth jitter-free Zhihu root comment stream, in-place child replies, and elimination of Linux.do double reload/flicker (v0.8.27)", () => {
   const metaContent = fs.readFileSync(path.resolve(__dirname, "../linuxdo-wecom.meta.js"), "utf8");
   // 1. Version 0.8.27 or newer
-  assert.ok(/@version\s+0\.8\.(2[7-9]|[3-9]\d)/.test(metaContent), "linuxdo-wecom.meta.js must be bumped to 0.8.27 or newer");
-  assert.ok(/@version\s+0\.8\.(2[7-9]|[3-9]\d)/.test(scriptContent), "linuxdo-wecom.user.js must be bumped to 0.8.27 or newer");
+  assert.ok(/@version\s+0\.8\.(2[7-9]|[3-9]\d|\d{3,})/.test(metaContent), "linuxdo-wecom.meta.js must be bumped to 0.8.27 or newer");
+  assert.ok(/@version\s+0\.8\.(2[7-9]|[3-9]\d|\d{3,})/.test(scriptContent), "linuxdo-wecom.user.js must be bumped to 0.8.27 or newer");
 
   // 2. Main timeline stream strictly loads root comments on bottom scroll to prevent child nesting jitter
   assert.ok(
@@ -12166,9 +12166,9 @@ test("Test 154: Instant Zhihu answer clamping, high-speed pagination via interna
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version matches 0.8.28 or newer
-  assert.ok(/@version\s+0\.8\.(2[8-9]|[3-9]\d)/.test(metaContent), "meta.js version must be 0.8.28 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(2[8-9]|[3-9]\d)"/.test(scriptContent), "user.js version must be 0.8.28 or newer");
-  assert.ok(/0\.8\.(2[8-9]|[3-9]\d)/.test(readmeContent), "README.md version must be 0.8.28 or newer");
+  assert.ok(/@version\s+0\.8\.(2[8-9]|[3-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.28 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(2[8-9]|[3-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.28 or newer");
+  assert.ok(/0\.8\.(2[8-9]|[3-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.28 or newer");
 
   // 2. Instant zero-delay Zhihu answer clamping heuristics
   assert.ok(
@@ -12225,9 +12225,9 @@ test("Test 155: Prevention of premature Zhihu pagination end ('已加载全部')
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version 0.8.29 or newer
-  assert.ok(/@version\s+0\.8\.(29|[3-9]\d)/.test(metaContent), "meta.js version must be 0.8.29 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(29|[3-9]\d)"/.test(scriptContent), "user.js version must be 0.8.29 or newer");
-  assert.ok(/0\.8\.(29|[3-9]\d)/.test(readmeContent), "README.md version must be 0.8.29 or newer");
+  assert.ok(/@version\s+0\.8\.(29|[3-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.29 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(29|[3-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.29 or newer");
+  assert.ok(/0\.8\.(29|[3-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.29 or newer");
 
   // 2. Recommend item mapping avoids polluting question reply_count with single answer's commentCount
   assert.ok(
@@ -12268,9 +12268,9 @@ test("Test 156: Zhihu authentic author avatars and high-speed list pagination (v
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version 0.8.30 or newer
-  assert.ok(/@version\s+0\.8\.(3[0-9]|[4-9]\d)/.test(metaContent), "meta.js version must be 0.8.30 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(3[0-9]|[4-9]\d)"/.test(scriptContent), "user.js version must be 0.8.30 or newer");
-  assert.ok(/0\.8\.(3[0-9]|[4-9]\d)/.test(readmeContent), "README.md version must be 0.8.30 or newer");
+  assert.ok(/@version\s+0\.8\.(3[0-9]|[4-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.30 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(3[0-9]|[4-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.30 or newer");
+  assert.ok(/0\.8\.(3[0-9]|[4-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.30 or newer");
 
   // 2. Creator hot item maps authentic author avatar
   assert.ok(
@@ -12316,9 +12316,9 @@ test("Test 157: Elimination of duplicate question preview in 2nd floor, rich hot
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version 0.8.31 or newer
-  assert.ok(/@version\s+0\.8\.(31|[3-9]\d)/.test(metaContent), "meta.js version must be 0.8.31 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(31|[3-9]\d)"/.test(scriptContent), "user.js version must be 0.8.31 or newer");
-  assert.ok(/0\.8\.(31|[3-9]\d)/.test(readmeContent), "README.md version must be 0.8.31 or newer");
+  assert.ok(/@version\s+0\.8\.(31|[3-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.31 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(31|[3-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.31 or newer");
+  assert.ok(/0\.8\.(31|[3-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.31 or newer");
 
   // 2. Elimination of fake duplicate preview answer in 2nd floor for questions
   assert.ok(
@@ -12374,9 +12374,9 @@ test("Test 158: Zhihu recommend default chip, hot list pagination boundary & cov
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version 0.8.32 or newer
-  assert.ok(/@version\s+0\.8\.(32|[3-9]\d)/.test(metaContent), "meta.js version must be 0.8.32 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(32|[3-9]\d)"/.test(scriptContent), "user.js version must be 0.8.32 or newer");
-  assert.ok(/0\.8\.(32|[3-9]\d)/.test(readmeContent), "README.md version must be 0.8.32 or newer");
+  assert.ok(/@version\s+0\.8\.(32|[3-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.32 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(32|[3-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.32 or newer");
+  assert.ok(/0\.8\.(32|[3-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.32 or newer");
 
   // 2. Recommend chip is default and active on Zhihu
   assert.ok(
@@ -12435,9 +12435,9 @@ test("Test 159: Elimination of empty answer stubs, content-aware feeds, single a
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version 0.8.33 or newer
-  assert.ok(/@version\s+0\.8\.(33|[3-9]\d)/.test(metaContent), "meta.js version must be 0.8.33 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(33|[3-9]\d)"/.test(scriptContent), "user.js version must be 0.8.33 or newer");
-  assert.ok(/0\.8\.(33|[3-9]\d)/.test(readmeContent), "README.md version must be 0.8.33 or newer");
+  assert.ok(/@version\s+0\.8\.(33|[3-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.33 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(33|[3-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.33 or newer");
+  assert.ok(/0\.8\.(33|[3-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.33 or newer");
 
   // 2. hasAnswerContent & hasAnswerFullContent helpers
   assert.ok(
@@ -12492,9 +12492,9 @@ test("Test 160: Zhihu comments payload robust extraction, answer ID fallback, an
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version 0.8.34 or newer
-  assert.ok(/@version\s+0\.8\.(34|[3-9]\d)/.test(metaContent), "meta.js version must be 0.8.34 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(34|[3-9]\d)"/.test(scriptContent), "user.js version must be 0.8.34 or newer");
-  assert.ok(/0\.8\.(34|[3-9]\d)/.test(readmeContent), "README.md version must be 0.8.34 or newer");
+  assert.ok(/@version\s+0\.8\.(34|[3-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.34 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(34|[3-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.34 or newer");
+  assert.ok(/0\.8\.(34|[3-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.34 or newer");
 
   // 2. extractZhihuCommentsPayload helper
   assert.ok(
@@ -12537,9 +12537,9 @@ test("Test 161: Image layout thumbnail magnifying glass with mouse wheel zoom sc
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version 0.8.35 or newer
-  assert.ok(/@version\s+0\.8\.(3[5-9]|[4-9]\d)/.test(metaContent), "meta.js version must be 0.8.35 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(3[5-9]|[4-9]\d)"/.test(scriptContent), "user.js version must be 0.8.35 or newer");
-  assert.ok(/0\.8\.(3[5-9]|[4-9]\d)/.test(readmeContent), "README.md version must be 0.8.35 or newer");
+  assert.ok(/@version\s+0\.8\.(3[5-9]|[4-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.35 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(3[5-9]|[4-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.35 or newer");
+  assert.ok(/0\.8\.(3[5-9]|[4-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.35 or newer");
 
   // 2. Constants definition
   assert.ok(scriptContent.includes('const IMAGE_MAGNIFIER_KEY = "linuxdo-wecom-image-magnifier";'), "must define IMAGE_MAGNIFIER_KEY");
@@ -13993,9 +13993,9 @@ test("Test 170: .wecom-msg-bubble uses equal top/right/bottom/left inner padding
 test("Test 171: bubble does not display floating .wecom-bubble-layout-toggle button and bumps version to 0.8.36", () => {
   const metaContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.meta.js"), "utf-8");
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
-  assert.ok(/@version\s+0\.8\.(3[6-9]|[4-9]\d)/.test(metaContent), "meta.js version must be 0.8.36 or newer");
-  assert.ok(/SCRIPT_VERSION = "0\.8\.(3[6-9]|[4-9]\d)"/.test(scriptContent), "user.js version must be 0.8.36 or newer");
-  assert.ok(/0\.8\.(3[6-9]|[4-9]\d)/.test(readmeContent), "README.md version must be 0.8.36 or newer");
+  assert.ok(/@version\s+0\.8\.(3[6-9]|[4-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.36 or newer");
+  assert.ok(/SCRIPT_VERSION = "0\.8\.(3[6-9]|[4-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.36 or newer");
+  assert.ok(/0\.8\.(3[6-9]|[4-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.36 or newer");
 
   // 1. CSS disables and hides .wecom-bubble-layout-toggle
   assert.ok(
@@ -14026,9 +14026,9 @@ test("Test 171: bubble does not display floating .wecom-bubble-layout-toggle but
 test("Test 172: nested replies in .wecom-reply-children stay strictly left-aligned under outgoing bubbles (.wecom-msg-me) (v0.8.37)", () => {
   const metaContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.meta.js"), "utf-8");
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
-  assert.match(metaContent, /@version\s+0\.8\.(3[7-9]|[4-9]\d)/, "meta.js version must be 0.8.37+");
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(3[7-9]|[4-9]\d)";/, "user.js version must be 0.8.37+");
-  assert.match(readmeContent, /0\.8\.(3[7-9]|[4-9]\d)/, "README.md version must be 0.8.37+");
+  assert.match(metaContent, /@version\s+0\.8\.(3[7-9]|[4-9]\d|\d{3,})/, "meta.js version must be 0.8.37+");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(3[7-9]|[4-9]\d|\d{3,})";/, "user.js version must be 0.8.37+");
+  assert.match(readmeContent, /0\.8\.(3[7-9]|[4-9]\d|\d{3,})/, "README.md version must be 0.8.37+");
 
   // 1. All reply messages & contents inside .wecom-reply-children (and within .wecom-msg-me) are left-aligned
   assert.ok(
@@ -14055,9 +14055,9 @@ test("Test 172: nested replies in .wecom-reply-children stay strictly left-align
 test("Test 173: Reddit-style hierarchical thread tree with guide lines, independent bubbles, interactive collapse, and settings switcher (v0.8.38)", () => {
   const metaContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.meta.js"), "utf-8");
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
-  assert.ok(/0\.8\.(3[8-9]|[4-9]\d)/.test(metaContent), "meta.js version must be 0.8.38+");
-  assert.ok(/0\.8\.(3[8-9]|[4-9]\d)/.test(scriptContent), "user.js version must be 0.8.38+");
-  assert.ok(/0\.8\.(3[8-9]|[4-9]\d)/.test(readmeContent), "README.md version must be 0.8.38+");
+  assert.ok(/0\.8\.(3[8-9]|[4-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.38+");
+  assert.ok(/0\.8\.(3[8-9]|[4-9]\d|\d{3,})/.test(scriptContent), "user.js version must be 0.8.38+");
+  assert.ok(/0\.8\.(3[8-9]|[4-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.38+");
 
   // 1. Thread style storage constants & helpers
   assert.ok(scriptContent.includes('const THREAD_VIEW_STYLE_KEY = "linuxdo-wecom-thread-view-style";'), "THREAD_VIEW_STYLE_KEY must be defined");
@@ -14098,9 +14098,9 @@ test("Test 173: Reddit-style hierarchical thread tree with guide lines, independ
 test("Test 174: Reddit thread tree authentic alignment (gutter column, curved branches into child avatar, circular minus collapse button on line, actions bar, hover highlights) (v0.8.39/v0.8.40)", () => {
   const metaContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.meta.js"), "utf-8");
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
-  assert.ok(/@version\s+0\.8\.(39|[4-9]\d)/.test(metaContent), "meta.js version must be 0.8.39+");
-  assert.ok(/SCRIPT_VERSION\s*=\s*"0\.8\.(39|[4-9]\d)"/.test(scriptContent), "user.js version must be 0.8.39+");
-  assert.ok(/0\.8\.(39|[4-9]\d)/.test(readmeContent), "README.md version must be 0.8.39+");
+  assert.ok(/@version\s+0\.8\.(39|[4-9]\d|\d{3,})/.test(metaContent), "meta.js version must be 0.8.39+");
+  assert.ok(/SCRIPT_VERSION\s*=\s*"0\.8\.(39|[4-9]\d|\d{3,})"/.test(scriptContent), "user.js version must be 0.8.39+");
+  assert.ok(/0\.8\.(39|[4-9]\d|\d{3,})/.test(readmeContent), "README.md version must be 0.8.39+");
 
   // 1. Reddit gutter structure & elements
   assert.ok(scriptContent.includes('class="wecom-reddit-row"'), "must define .wecom-reddit-row");
@@ -14169,7 +14169,7 @@ test("Test 175: Reddit thread tree SVG Bézier curves, zero protrusion without w
 
 test("Test 176: Global Alt + Mouse Wheel topic quick-scroll preview HUD navigator (v0.8.44/v0.8.45)", () => {
   // 1. Version bump
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(4[5-9]|[5-9]\d)";/, "user.js version must be 0.8.45+");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(4[5-9]|[5-9]\d|\d{3,})";/, "user.js version must be 0.8.45+");
 
   // 2. HUD & backdrop CSS classes and styles (card stack design)
   assert.ok(scriptContent.includes(".wecom-topic-wheel-backdrop"), "must define wheel HUD backdrop overlay");
@@ -14308,7 +14308,7 @@ test("Test 178: Stacked card deck HUD navigator with smooth transitions, 70% tra
 
 test("Test 179: Top-right More menu Usage Tips (使用技巧) modal covering Alt+Wheel preview, Alt+W theme switcher, privacy disguises, and shortcuts (v0.8.46)", () => {
   // 1. Version bump
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(4[6-9]|[5-9]\d)";/, "user.js version must be 0.8.46+");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(4[6-9]|[5-9]\d|\d{3,})";/, "user.js version must be 0.8.46+");
 
   // 2. ICONS.tips lightbulb icon
   assert.ok(
@@ -14354,7 +14354,7 @@ test("Test 179: Top-right More menu Usage Tips (使用技巧) modal covering Alt
 
 test("Test 180: Length-limited floor content preview tip on timeline progress slider (v0.8.47)", () => {
   // 1. Version bump
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(4[7-9]|[5-9]\d)";/, "user.js version must be bumped to 0.8.47+");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(4[7-9]|[5-9]\d|\d{3,})";/, "user.js version must be bumped to 0.8.47+");
 
   // 2. DOM structure in .wecom-timeline-scroller
   assert.ok(
@@ -14428,9 +14428,9 @@ test("Test 181: Multi-floor bubble more button menu triggering, zero duplicate p
 
   // 1. Version bump
   assert.ok(
-    /@version\s+0\.8\.(48|49|[5-9]\d)/.test(scriptContent) &&
-    /@version\s+0\.8\.(48|49|[5-9]\d)/.test(metaContent) &&
-    /const SCRIPT_VERSION = "0\.8\.(48|49|[5-9]\d)";/.test(scriptContent),
+    /@version\s+0\.8\.(48|49|[5-9]\d|\d{3,})/.test(scriptContent) &&
+    /@version\s+0\.8\.(48|49|[5-9]\d|\d{3,})/.test(metaContent) &&
+    /const SCRIPT_VERSION = "0\.8\.(48|49|[5-9]\d|\d{3,})";/.test(scriptContent),
     "version must be at least 0.8.48"
   );
 
@@ -14570,10 +14570,10 @@ test("Test 182: User tags support on profile cards and chat bubbles with managem
   const readmeContent = fs.readFileSync("README.md", "utf8");
 
   // 1. Version assertions
-  assert.match(scriptContent, /\/\/\s*@version\s+0\.8\.(49|[5-9]\d)/);
-  assert.match(metaContent, /\/\/\s*@version\s+0\.8\.(49|[5-9]\d)/);
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(49|[5-9]\d)";/);
-  assert.match(readmeContent, /当前版本：\*\*0\.8\.(49|[5-9]\d)\*\*/);
+  assert.match(scriptContent, /\/\/\s*@version\s+0\.8\.(49|[5-9]\d|\d{3,})/);
+  assert.match(metaContent, /\/\/\s*@version\s+0\.8\.(49|[5-9]\d|\d{3,})/);
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(49|[5-9]\d|\d{3,})";/);
+  assert.match(readmeContent, /当前版本：\*\*0\.8\.(49|[5-9]\d|\d{3,})\*\*/);
 
   // 2. Storage key & Core functions existence
   assert.ok(scriptContent.includes('const USER_TAGS_STORAGE_KEY = "wecom_user_tags";'), "must define USER_TAGS_STORAGE_KEY");
@@ -14772,10 +14772,10 @@ test("Test 183: Zhihu non-tree collapse icon hiding, 5-card wheel HUD deck with 
   const readmeContent = fs.readFileSync("README.md", "utf8");
 
   // 1. Version assertions
-  assert.match(scriptContent, /\/\/\s*@version\s+0\.8\.(50|[5-9]\d)/);
-  assert.match(metaContent, /\/\/\s*@version\s+0\.8\.(50|[5-9]\d)/);
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(50|[5-9]\d)";/);
-  assert.match(readmeContent, /当前版本：\*\*0\.8\.(50|[5-9]\d)\*\*/);
+  assert.match(scriptContent, /\/\/\s*@version\s+0\.8\.(50|[5-9]\d|\d{3,})/);
+  assert.match(metaContent, /\/\/\s*@version\s+0\.8\.(50|[5-9]\d|\d{3,})/);
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(50|[5-9]\d|\d{3,})";/);
+  assert.match(readmeContent, /当前版本：\*\*0\.8\.(50|[5-9]\d|\d{3,})\*\*/);
 
   // 2. Zhihu: non-tree collapse button hiding
   assert.ok(
@@ -14898,9 +14898,9 @@ test("Test 185: Non-Reddit collapse btn fully hidden, wheel bottom cards use CSS
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d)";/, "user.js version must be >= 0.8.52");
-  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d)/, "meta.js version must be >= 0.8.52");
-  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d)/, "README.md version must be >= 0.8.52");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d|\d{3,})";/, "user.js version must be >= 0.8.52");
+  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "meta.js version must be >= 0.8.52");
+  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "README.md version must be >= 0.8.52");
 
   // 2. Non-Reddit collapse buttons + tree SVG fully hidden via extended CSS selector
   assert.ok(
@@ -14947,9 +14947,9 @@ test("Test 187: Alt+wheel topic preview HUD supports toggling auto-scroll, defau
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d)";/, "user.js version must be >= 0.8.53");
-  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d)/, "meta.js version must be >= 0.8.53");
-  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d)/, "README.md version must be >= 0.8.53");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d|\d{3,})";/, "user.js version must be >= 0.8.53");
+  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "meta.js version must be >= 0.8.53");
+  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "README.md version must be >= 0.8.53");
 
   // 2. Default disabled state
   assert.ok(
@@ -14986,9 +14986,9 @@ test("Test 188: Same-platform topic links open in-place without page navigation,
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d)";/, "user.js version must be >= 0.8.54");
-  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d)/, "meta.js version must be >= 0.8.54");
-  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d)/, "README.md version must be >= 0.8.54");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d|\d{3,})";/, "user.js version must be >= 0.8.54");
+  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "meta.js version must be >= 0.8.54");
+  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "README.md version must be >= 0.8.54");
 
   // 2. Navigation stack and same-platform host detection
   assert.ok(
@@ -15027,9 +15027,9 @@ test("Test 189: Same-platform user profile links open in-place as profile card w
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d)";/, "user.js version must be >= 0.8.55");
-  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d)/, "meta.js version must be >= 0.8.55");
-  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d)/, "README.md version must be >= 0.8.55");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d|\d{3,})";/, "user.js version must be >= 0.8.55");
+  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "meta.js version must be >= 0.8.55");
+  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "README.md version must be >= 0.8.55");
 
   // 2. parseSamePlatformMemberTarget implementation
   assert.ok(
@@ -15058,9 +15058,9 @@ test("Test 190: V2EX reply silent failure prevention with fresh once retry & cle
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d)";/, "user.js version must be >= 0.8.56");
-  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d)/, "meta.js version must be >= 0.8.56");
-  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d)/, "README.md version must be >= 0.8.56");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[2-9]|[6-9]\d|\d{3,})";/, "user.js version must be >= 0.8.56");
+  assert.match(metaContent, /@version\s+0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "meta.js version must be >= 0.8.56");
+  assert.match(readmeContent, /0\.8\.(5[2-9]|[6-9]\d|\d{3,})/, "README.md version must be >= 0.8.56");
 
   // 2. replyToPost keeps editor clean; submitComposer prepends mention to raw at send time
   assert.ok(
@@ -15098,9 +15098,9 @@ test("Test 191: Keep current topic & list scroll position on opening notificatio
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[7-9]|[6-9]\d)";/, "user.js version must be >= 0.8.57");
-  assert.match(metaContent, /@version\s+0\.8\.(5[7-9]|[6-9]\d)/, "meta.js version must be >= 0.8.57");
-  assert.match(readmeContent, /0\.8\.(5[7-9]|[6-9]\d)/, "README.md version must be >= 0.8.57");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[7-9]|[6-9]\d|\d{3,})";/, "user.js version must be >= 0.8.57");
+  assert.match(metaContent, /@version\s+0\.8\.(5[7-9]|[6-9]\d|\d{3,})/, "meta.js version must be >= 0.8.57");
+  assert.match(readmeContent, /0\.8\.(5[7-9]|[6-9]\d|\d{3,})/, "README.md version must be >= 0.8.57");
 
   // 2. Presence of savedTopicListState, saveCurrentTopicListState and restoreSavedTopicListState
   assert.ok(
@@ -15233,9 +15233,9 @@ test("Test 192: Multiple notification clicks do not stack route history and dire
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[8-9]|[6-9]\d)";/, "user.js version must be >= 0.8.58");
-  assert.match(metaContent, /@version\s+0\.8\.(5[8-9]|[6-9]\d)/, "meta.js version must be >= 0.8.58");
-  assert.match(readmeContent, /0\.8\.(5[8-9]|[6-9]\d)/, "README.md version must be >= 0.8.58");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(5[8-9]|[6-9]\d|\d{3,})";/, "user.js version must be >= 0.8.58");
+  assert.match(metaContent, /@version\s+0\.8\.(5[8-9]|[6-9]\d|\d{3,})/, "meta.js version must be >= 0.8.58");
+  assert.match(readmeContent, /0\.8\.(5[8-9]|[6-9]\d|\d{3,})/, "README.md version must be >= 0.8.58");
 
   // 2. alreadyHasNotifHistory check in bindListPanelClicks & handleNotifMenuClick
   assert.ok(
@@ -15319,9 +15319,9 @@ test("Test 193: User tags manager supports clicking username to open profile car
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(59|[6-9]\d)";/, "user.js version must be >= 0.8.59");
-  assert.match(metaContent, /@version\s+0\.8\.(59|[6-9]\d)/, "meta.js version must be >= 0.8.59");
-  assert.match(readmeContent, /0\.8\.(59|[6-9]\d)/, "README.md version must be >= 0.8.59");
+  assert.match(scriptContent, /const SCRIPT_VERSION = "0\.8\.(59|[6-9]\d|\d{3,})";/, "user.js version must be >= 0.8.59");
+  assert.match(metaContent, /@version\s+0\.8\.(59|[6-9]\d|\d{3,})/, "meta.js version must be >= 0.8.59");
+  assert.match(readmeContent, /0\.8\.(59|[6-9]\d|\d{3,})/, "README.md version must be >= 0.8.59");
 
   // 2. User info container rendered with data-user-card and accessible button attributes
   assert.ok(
@@ -15359,9 +15359,9 @@ test("Test 194: Cloudflare challenge resilience, token cleanup, list auto-recove
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[0-9]|[7-9]\d)"/, "user.js version must be >= 0.8.60");
-  assert.match(metaContent, /@version\s+0\.8\.(6[0-9]|[7-9]\d)/, "meta.js version must be >= 0.8.60");
-  assert.match(readmeContent, /0\.8\.(6[0-9]|[7-9]\d)/, "README.md version must be >= 0.8.60");
+  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[0-9]|[7-9]\d|\d{3,})"/, "user.js version must be >= 0.8.60");
+  assert.match(metaContent, /@version\s+0\.8\.(6[0-9]|[7-9]\d|\d{3,})/, "meta.js version must be >= 0.8.60");
+  assert.match(readmeContent, /0\.8\.(6[0-9]|[7-9]\d|\d{3,})/, "README.md version must be >= 0.8.60");
 
   // 2. cleanCloudflareUrlParams cleans _cf_chl params
   assert.ok(
@@ -15422,9 +15422,9 @@ test("Test 195: Cloudflare Turnstile blob worker pending loop prevention via URL
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[1-9]|[7-9]\d)"/, "user.js version must be >= 0.8.61");
-  assert.match(metaContent, /@version\s+0\.8\.(6[1-9]|[7-9]\d)/, "meta.js version must be >= 0.8.61");
-  assert.match(readmeContent, /0\.8\.(6[1-9]|[7-9]\d)/, "README.md version must be >= 0.8.61");
+  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[1-9]|[7-9]\d|\d{3,})"/, "user.js version must be >= 0.8.61");
+  assert.match(metaContent, /@version\s+0\.8\.(6[1-9]|[7-9]\d|\d{3,})/, "meta.js version must be >= 0.8.61");
+  assert.match(readmeContent, /0\.8\.(6[1-9]|[7-9]\d|\d{3,})/, "README.md version must be >= 0.8.61");
 
   // 2. cleanCloudflareUrlParams guards against deleting tokens while isCfChallengeActive()
   assert.ok(
@@ -15472,9 +15472,9 @@ test("Test 196: Chat bubble headings (h1-h6) styled without large font-size or b
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[2-9]|[7-9]\d)"/, "user.js version must be >= 0.8.62");
-  assert.match(metaContent, /@version\s+0\.8\.(6[2-9]|[7-9]\d)/, "meta.js version must be >= 0.8.62");
-  assert.match(readmeContent, /0\.8\.(6[2-9]|[7-9]\d)/, "README.md version must be >= 0.8.62");
+  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[2-9]|[7-9]\d|\d{3,})"/, "user.js version must be >= 0.8.62");
+  assert.match(metaContent, /@version\s+0\.8\.(6[2-9]|[7-9]\d|\d{3,})/, "meta.js version must be >= 0.8.62");
+  assert.match(readmeContent, /0\.8\.(6[2-9]|[7-9]\d|\d{3,})/, "README.md version must be >= 0.8.62");
 
   // 2. Heading font-size matches normal text (14px) and is not bolded (font-weight: 500)
   assert.ok(
@@ -15510,9 +15510,9 @@ test("Test 197: Default native view when entering from search engines or externa
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version bump assertions
-  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[3-9]|[7-9]\d)"/, "user.js version must be >= 0.8.63");
-  assert.match(metaContent, /@version\s+0\.8\.(6[3-9]|[7-9]\d)/, "meta.js version must be >= 0.8.63");
-  assert.match(readmeContent, /0\.8\.(6[3-9]|[7-9]\d)/, "README.md version must be >= 0.8.63");
+  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[3-9]|[7-9]\d|\d{3,})"/, "user.js version must be >= 0.8.63");
+  assert.match(metaContent, /@version\s+0\.8\.(6[3-9]|[7-9]\d|\d{3,})/, "meta.js version must be >= 0.8.63");
+  assert.match(readmeContent, /0\.8\.(6[3-9]|[7-9]\d|\d{3,})/, "README.md version must be >= 0.8.63");
 
   // 2. Constants defined for external native mode
   assert.ok(
@@ -15630,9 +15630,9 @@ test("Test 198: Linux DO native typing user presence indicator bridge in WeCom U
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version assertions
-  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[5-9]|[7-9]\d)"/, "user.js version must be >= 0.8.65");
-  assert.match(metaContent, /@version\s+0\.8\.(6[5-9]|[7-9]\d)/, "meta.js version must be >= 0.8.65");
-  assert.match(readmeContent, /0\.8\.(6[5-9]|[7-9]\d)/, "README.md version must be >= 0.8.65");
+  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(6[5-9]|[7-9]\d|\d{3,})"/, "user.js version must be >= 0.8.65");
+  assert.match(metaContent, /@version\s+0\.8\.(6[5-9]|[7-9]\d|\d{3,})/, "meta.js version must be >= 0.8.65");
+  assert.match(readmeContent, /0\.8\.(6[5-9]|[7-9]\d|\d{3,})/, "README.md version must be >= 0.8.65");
 
   // 2. Typing indicator DOM elements & classes
   assert.ok(userContent.includes("wecom-chat-typing-indicator"), "must include .wecom-chat-typing-indicator");
@@ -15680,9 +15680,9 @@ test("Test 199: Search dialog popup, multi-platform result list, non-overwriting
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version assertions
-  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(69|[7-9]\d)"/, "user.js version must be >= 0.8.69");
-  assert.match(metaContent, /@version\s+0\.8\.(69|[7-9]\d)/, "meta.js version must be >= 0.8.69");
-  assert.match(readmeContent, /0\.8\.(69|[7-9]\d)/, "README.md version must be >= 0.8.69");
+  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(69|[7-9]\d|\d{3,})"/, "user.js version must be >= 0.8.69");
+  assert.match(metaContent, /@version\s+0\.8\.(69|[7-9]\d|\d{3,})/, "meta.js version must be >= 0.8.69");
+  assert.match(readmeContent, /0\.8\.(69|[7-9]\d|\d{3,})/, "README.md version must be >= 0.8.69");
 
   // 2. Search dialog DOM, CSS & modal wiring
   assert.ok(userContent.includes(".wecom-search-dialog"), "must style .wecom-search-dialog");
@@ -15795,9 +15795,9 @@ test("Test 200: Open topic/reply links inside member profile cards directly in W
   const readmeContent = fs.readFileSync(path.join(__dirname, "../README.md"), "utf-8");
 
   // 1. Version assertions
-  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(7\d|[89]\d)"/, "user.js version must be >= 0.8.70");
-  assert.match(metaContent, /@version\s+0\.8\.(7\d|[89]\d)/, "meta.js version must be >= 0.8.70");
-  assert.match(readmeContent, /0\.8\.(7\d|[89]\d)/, "README.md version must be >= 0.8.70");
+  assert.match(userContent, /const SCRIPT_VERSION = "0\.8\.(7\d|[89]\d|\d{3,})"/, "user.js version must be >= 0.8.70");
+  assert.match(metaContent, /@version\s+0\.8\.(7\d|[89]\d|\d{3,})/, "meta.js version must be >= 0.8.70");
+  assert.match(readmeContent, /0\.8\.(7\d|[89]\d|\d{3,})/, "README.md version must be >= 0.8.70");
 
   // 2. Shared helpers defined
   assert.ok(userContent.includes("function openOverlayTopicInApp("), "must define shared openOverlayTopicInApp helper");
@@ -17213,4 +17213,81 @@ test("getTopicNativePath and URL helpers resolve valid native URLs across all pl
   ctx.location = { pathname: "/t/my-topic/556677/12", search: "", hash: "", hostname: "linux.do" };
   assert.strictEqual(ctx.getTopicNativePath(), "/t/my-topic/556677/12");
   void lastReplacedUrl;
+});
+
+// Test 225: Juejin same-origin comment/reply publishing avoids CORS Failed to fetch & image auto-layout processes Juejin/nested/lazy images
+test("Juejin comment publish uses same-origin gateway without CORS failure and image auto-layout activates on Juejin and nested messages", async () => {
+  const vm = require("node:vm");
+
+  // 1. Verify juejinApi uses same-origin juejin.cn with fallback and submitJuejinComment supports main + nested reply targets
+  const apiStart = scriptContent.indexOf("  function getJuejinUuid()");
+  const apiEnd = scriptContent.indexOf("  function mapJuejinPinToTopic(", apiStart);
+  const subStart = scriptContent.indexOf("  async function submitJuejinComment(");
+  const subEnd = scriptContent.indexOf("  /* ============================== 知乎 (Zhihu)", subStart);
+  assert.ok(apiStart > 0 && apiEnd > apiStart && subStart > 0 && subEnd > subStart, "must locate juejinApi and submitJuejinComment");
+
+  const fetchCalls = [];
+  const apiCtx = {
+    location: { hostname: "juejin.cn", origin: "https://juejin.cn" },
+    localStorage: { getItem: () => "700012345" },
+    composerBridgeState: { replyToPostNumber: 0 },
+    chatState: {
+      postsByNumber: new Map([
+        [2, { id: "c_200", post_number: 2 }],
+        [3, { id: "r_300", juejin_comment_id: "c_200", post_number: 3 }]
+      ])
+    },
+    fetch: async (url, opts) => {
+      fetchCalls.push({ url, opts, body: opts?.body ? JSON.parse(opts.body) : null });
+      return { ok: true, status: 200, json: async () => ({ err_no: 0, data: { comment_id: "new_1" } }) };
+    },
+    Promise, Map, String, Number, Math, Date, Error
+  };
+  vm.runInNewContext(
+    `${scriptContent.slice(apiStart, apiEnd)}\n${scriptContent.slice(subStart, subEnd)}\nthis.juejinApi = juejinApi;\nthis.submitJuejinComment = submitJuejinComment;`,
+    apiCtx
+  );
+
+  await apiCtx.submitJuejinComment("75820001", "直接评论");
+  assert.ok(fetchCalls[0].url.startsWith("https://juejin.cn/interact_api/v1/comment/publish"), "must send comment/publish to same-origin juejin.cn");
+  assert.strictEqual(fetchCalls[0].body.item_type, 4);
+  assert.strictEqual(fetchCalls[0].body.comment_content, "直接评论");
+
+  apiCtx.composerBridgeState.replyToPostNumber = 2;
+  await apiCtx.submitJuejinComment("75820001", "回复楼层2");
+  assert.ok(fetchCalls[1].url.startsWith("https://juejin.cn/interact_api/v1/reply/publish"), "replying to top-level comment must call /reply/publish");
+  assert.strictEqual(fetchCalls[1].body.comment_id, "c_200");
+  assert.strictEqual(fetchCalls[1].body.reply_content, "回复楼层2");
+
+  apiCtx.composerBridgeState.replyToPostNumber = 3;
+  await apiCtx.submitJuejinComment("75820001", "回复子评论3");
+  assert.ok(fetchCalls[2].url.startsWith("https://juejin.cn/interact_api/v1/reply/publish"));
+  assert.strictEqual(fetchCalls[2].body.comment_id, "c_200");
+  assert.strictEqual(fetchCalls[2].body.reply_comment_id, "r_300");
+
+  // 2. Verify formatJuejinCookedContent does not pre-claim .wecom-msg-images so applyImageAutoLayout lays out Juejin images
+  const fmtStart = scriptContent.indexOf("  function formatJuejinCookedContent(");
+  const fmtEnd = scriptContent.indexOf("  function mapJuejinPinToPost(", fmtStart);
+  assert.ok(fmtStart > 0 && fmtEnd > fmtStart, "must locate formatJuejinCookedContent");
+  const fmtCtx = {
+    escapeHtml: (s) => String(s ?? "")
+  };
+  vm.runInNewContext(`${scriptContent.slice(fmtStart, fmtEnd)}\nthis.formatJuejinCookedContent = formatJuejinCookedContent;`, fmtCtx);
+  const cookedHtml = fmtCtx.formatJuejinCookedContent("配图看看", ["https://p3.juejin.cn/a.png"], null);
+  assert.ok(!cookedHtml.includes("wecom-msg-images"), "Juejin cooked HTML must use .wecom-juejin-images so applyImageAutoLayout can process it");
+  assert.ok(cookedHtml.includes("wecom-juejin-images"), "Juejin cooked HTML should still render raw flex grid when auto-layout is disabled");
+
+  // 3. Verify applyImageAutoLayout uses findOwnMsgElement and promotes data-actualsrc SVG placeholders
+  assert.ok(
+    scriptContent.includes('findOwnMsgElement(bubble, ".wecom-msg-images", ".wecom-msg-bubble")'),
+    "applyImageAutoLayout must check own bubble gallery rather than descendant reply galleries"
+  );
+  assert.ok(
+    scriptContent.includes('img.style?.removeProperty?.("max-width")'),
+    "applyImageAutoLayout must clear inline max-width when wrapping images into .wecom-msg-thumb"
+  );
+  assert.ok(
+    scriptContent.includes('if ((!src || src.startsWith("data:image/svg+xml")) && lazySrc && !lazySrc.startsWith("data:image/svg+xml"))'),
+    "applyImageAutoLayout must promote data-actualsrc/data-original lazy image URLs"
+  );
 });

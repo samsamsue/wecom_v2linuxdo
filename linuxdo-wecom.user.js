@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.99
+// @version      0.8.100
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25849,7 +25849,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.99";
+  const SCRIPT_VERSION = "0.8.100";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -28944,10 +28944,20 @@ ${replySectionGuide}
 
   async function juejinApi(endpoint, body = null, options = {}) {
     const sep = endpoint.includes("?") ? "&" : "?";
-    const fullEndpoint = endpoint.includes("aid=")
+    let fullEndpoint = endpoint.includes("aid=")
       ? endpoint
       : `${endpoint}${sep}aid=2608&uuid=${getJuejinUuid()}`;
-    const url = fullEndpoint.startsWith("http") ? fullEndpoint : `https://api.juejin.cn${fullEndpoint.startsWith("/") ? "" : "/"}${fullEndpoint}`;
+    if (!fullEndpoint.includes("spider=")) {
+      fullEndpoint += "&spider=0";
+    }
+    const isSameJuejinHost = typeof location !== "undefined" && /(?:^|\.)juejin\.cn$/i.test(location.hostname || "");
+    const primaryOrigin = isSameJuejinHost ? location.origin : "https://juejin.cn";
+    const primaryUrl = fullEndpoint.startsWith("http")
+      ? fullEndpoint
+      : `${primaryOrigin}${fullEndpoint.startsWith("/") ? "" : "/"}${fullEndpoint}`;
+    const fallbackUrl = !fullEndpoint.startsWith("http")
+      ? `https://api.juejin.cn${fullEndpoint.startsWith("/") ? "" : "/"}${fullEndpoint}`
+      : "";
     const opts = {
       method: body ? "POST" : "GET",
       credentials: "include",
@@ -28961,7 +28971,19 @@ ${replySectionGuide}
     if (body) {
       opts.body = typeof body === "string" ? body : JSON.stringify(body);
     }
-    const resp = await fetch(url, opts);
+    let resp;
+    try {
+      resp = await fetch(primaryUrl, opts);
+      if (!resp.ok && fallbackUrl && (resp.status === 404 || resp.status === 405)) {
+        resp = await fetch(fallbackUrl, opts);
+      }
+    } catch (err) {
+      if (fallbackUrl && err?.name !== "AbortError") {
+        resp = await fetch(fallbackUrl, opts);
+      } else {
+        throw err;
+      }
+    }
     if (!resp.ok) throw new Error(`Juejin API HTTP ${resp.status}`);
     const data = await resp.json();
     if (data.err_no !== 0) {
@@ -29005,7 +29027,7 @@ ${replySectionGuide}
     }
     let picsHtml = "";
     if (Array.isArray(picList) && picList.length > 0) {
-      picsHtml = `<div class="wecom-msg-images" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${picList.map((src) => `<img src="${escapeHtml(src)}" alt="" style="max-width:160px;max-height:160px;border-radius:4px;object-fit:cover;" loading="lazy">`).join("")}</div>`;
+      picsHtml = `<div class="wecom-juejin-images" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${picList.map((src) => `<img src="${escapeHtml(src)}" alt="" style="max-width:160px;max-height:160px;border-radius:4px;object-fit:cover;" loading="lazy">`).join("")}</div>`;
     }
     return `<div class="wecom-msg-body">${topicTag}<p>${text}</p>${picsHtml}</div>`;
   }
@@ -29563,10 +29585,29 @@ ${replySectionGuide}
   }
 
   async function submitJuejinComment(pinId, content) {
+    const text = String(content || "").trim();
+    const replyPostNum = typeof composerBridgeState !== "undefined" ? Number(composerBridgeState.replyToPostNumber) || 0 : 0;
+    const targetPost = replyPostNum > 1 && typeof chatState !== "undefined" ? chatState.postsByNumber?.get(replyPostNum) : null;
+    if (targetPost?.id && String(targetPost.id) !== String(pinId)) {
+      const parentCommentId = targetPost.juejin_comment_id ? String(targetPost.juejin_comment_id) : String(targetPost.id);
+      const replyBody = {
+        item_id: String(pinId),
+        item_type: 4,
+        comment_id: parentCommentId,
+        reply_content: text,
+        reply_pics: [],
+        client_type: 2608
+      };
+      if (targetPost.juejin_comment_id && String(targetPost.id) !== parentCommentId) {
+        replyBody.reply_comment_id = String(targetPost.id);
+      }
+      return juejinApi("/interact_api/v1/reply/publish", replyBody);
+    }
     const body = {
       item_id: String(pinId),
       item_type: 4,
-      comment_content: String(content || "").trim(),
+      comment_content: text,
+      comment_pics: [],
       client_type: 2608
     };
     return juejinApi("/interact_api/v1/comment/publish", body);
@@ -39466,12 +39507,12 @@ ${replySectionGuide}
     const layoutSize = getImageAutoLayoutSize();
 
     for (const msg of messages) {
-      const bubble = msg.querySelector(".wecom-msg-bubble");
+      const bubble = findOwnMsgElement(msg, ".wecom-msg-bubble", ".wecom-msg") || msg.querySelector(".wecom-msg-bubble");
       if (!bubble) continue;
       if (bubble.dataset.layoutMode === "raw") continue;
-      if (bubble.querySelector(".wecom-msg-images")) continue;
+      if (findOwnMsgElement(bubble, ".wecom-msg-images", ".wecom-msg-bubble")) continue;
 
-      const bodyEl = bubble.querySelector(".wecom-msg-body");
+      const bodyEl = findOwnMsgElement(bubble, ".wecom-msg-body", ".wecom-msg-bubble") || bubble.querySelector(".wecom-msg-body");
       if (!bodyEl) continue;
 
       if (!bubble.dataset.rawCooked) {
@@ -39484,7 +39525,12 @@ ${replySectionGuide}
         if (img.matches(".onebox-avatar, .onebox-thumbnail, .site-icon, .badge-icon, .avatar")) return false;
         if (img.closest("aside.onebox, .onebox, .onebox-body, [data-onebox-src], .wecom-reply-reference, table, .poll, .poll-ui-container, .lazyYT, .video-container, .audio-container, .chat-transcript, pre, code")) return false;
         if (img.closest("details") && (!img.closest(".lightbox-wrapper") || img.closest("summary"))) return false;
-        const src = img.getAttribute("src") || img.getAttribute("data-orig-src") || img.getAttribute("data-large-src");
+        let src = img.getAttribute("src") || "";
+        const lazySrc = img.getAttribute("data-actualsrc") || img.getAttribute("data-original") || img.getAttribute("data-orig-src") || img.getAttribute("data-large-src");
+        if ((!src || src.startsWith("data:image/svg+xml")) && lazySrc && !lazySrc.startsWith("data:image/svg+xml")) {
+          img.setAttribute("src", lazySrc);
+          src = lazySrc;
+        }
         if (!src || src.startsWith("data:image/svg+xml")) return false;
         if (isImageSmallerThanLayout(img, layoutSize)) return false;
         if (!img.complete && !getImageEffectiveDimensions(img)) {
@@ -39539,6 +39585,8 @@ ${replySectionGuide}
           thumb.setAttribute("aria-label", altText);
 
           img.setAttribute("loading", "lazy");
+          img.style?.removeProperty?.("max-width");
+          img.style?.removeProperty?.("max-height");
 
           if (linkToMove) {
             thumb.appendChild(linkToMove);
@@ -39720,14 +39768,14 @@ ${replySectionGuide}
     for (const msgEl of messages) {
       const num = Number(msgEl.dataset.postNumber);
       const post = chatState.postsByNumber.get(num);
-      const bubble = msgEl.querySelector(".wecom-msg-bubble");
+      const bubble = findOwnMsgElement(msgEl, ".wecom-msg-bubble", ".wecom-msg") || msgEl.querySelector(".wecom-msg-bubble");
       if (!bubble) continue;
       const rawContent = post?.cooked || bubble.dataset.rawCooked;
       if (rawContent === undefined || rawContent === null) continue;
       bubble.removeAttribute("data-layout-mode");
       bubble.querySelectorAll(".wecom-msg-images").forEach((el) => el.remove());
       bubble.querySelector(".wecom-bubble-layout-toggle")?.remove();
-      const bodyEl = bubble.querySelector(".wecom-msg-body");
+      const bodyEl = findOwnMsgElement(bubble, ".wecom-msg-body", ".wecom-msg-bubble") || bubble.querySelector(".wecom-msg-body");
       if (bodyEl) {
         bodyEl.innerHTML = rawContent;
         bodyEl.classList.remove("is-empty");
