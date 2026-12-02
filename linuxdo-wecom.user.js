@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.96
+// @version      0.8.97
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25851,7 +25851,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.96";
+  const SCRIPT_VERSION = "0.8.97";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -29055,6 +29055,121 @@ ${replySectionGuide}
     };
   }
 
+  function mapJuejinSubReplyToPost(r, postNumber, parentCommentPost, replyPostById) {
+    const rInfo = r.reply_info || r;
+    const uInfo = r.user_info || {};
+    const replyUser = r.reply_user || r.reply_user_info || {};
+    const replyId = String(rInfo.reply_id || postNumber);
+    const content = rInfo.reply_content || rInfo.comment_content || "";
+    let pics = [];
+    const rawPics = rInfo.reply_pics || rInfo.comment_pics;
+    if (Array.isArray(rawPics)) {
+      pics = rawPics.map((p) => p?.pic_url || p).filter(Boolean);
+    }
+    const targetReplyId = String(rInfo.reply_comment_id || rInfo.reply_to_reply_id || "");
+    const targetPost = (targetReplyId && targetReplyId !== "0" && replyPostById?.get(targetReplyId)) || parentCommentPost;
+    const targetFloor = Number(targetPost?.post_number) || Number(parentCommentPost?.post_number) || 0;
+    const targetUsername = replyUser.user_name || targetPost?.username || "";
+    return {
+      id: replyId,
+      juejin_comment_id: String(rInfo.comment_id || parentCommentPost?.id || ""),
+      post_number: postNumber,
+      username: uInfo.user_name || "掘友",
+      name: uInfo.user_name || "掘友",
+      avatar_template: uInfo.avatar_large || "",
+      cooked: formatJuejinCookedContent(content, pics, null),
+      created_at: new Date(Number(rInfo.ctime || Date.now() / 1000) * 1000).toISOString(),
+      like_count: Number(rInfo.digg_count) || 0,
+      liked: Boolean(rInfo.is_digg || r.user_interact?.is_digg),
+      user_id: uInfo.user_id,
+      reply_to_post_number: targetFloor || undefined,
+      reply_to_user: targetUsername ? { username: targetUsername } : null,
+      is_explicit_reply: Boolean(targetFloor || targetUsername),
+      reply_count: 0
+    };
+  }
+
+  async function hydrateJuejinCommentReplies(comments, signal) {
+    if (!Array.isArray(comments) || !comments.length) return;
+    const targets = comments.filter((c) => {
+      const cid = c?.comment_info?.comment_id;
+      const totalReplies = Number(c?.comment_info?.reply_count || 0);
+      const inlineCount = Array.isArray(c?.reply_infos) ? c.reply_infos.length : 0;
+      return cid && totalReplies > inlineCount;
+    });
+    if (!targets.length) return;
+    await Promise.allSettled(
+      targets.map(async (c) => {
+        const inline = Array.isArray(c.reply_infos) ? c.reply_infos : [];
+        try {
+          const resp = await juejinApi("/interact_api/v1/reply/list", {
+            item_type: 4,
+            comment_id: String(c.comment_info.comment_id),
+            cursor: "0",
+            limit: 50,
+            client_type: 2608
+          }, signal ? { signal } : {});
+          const fetched = Array.isArray(resp?.data) ? resp.data : [];
+          if (!fetched.length) return;
+          const merged = [];
+          const seenIds = new Set();
+          for (const r of [...inline, ...fetched]) {
+            const rid = String(r?.reply_info?.reply_id || "");
+            if (rid && seenIds.has(rid)) continue;
+            if (rid) seenIds.add(rid);
+            merged.push(r);
+          }
+          c._expandedReplies = merged;
+        } catch (_) {
+          // 保留内联 reply_infos 兜底
+        }
+      })
+    );
+  }
+
+  function flattenJuejinCommentsAndReplies(comments, startPostNumber = 2, existingById = null) {
+    const freshPosts = [];
+    let nextNumber = Math.max(2, Number(startPostNumber) || 2);
+    for (const c of Array.isArray(comments) ? comments : []) {
+      const cid = String(c?.comment_info?.comment_id || "");
+      let parentPost = cid && existingById ? existingById.get(cid) : null;
+      if (!parentPost) {
+        parentPost = mapJuejinCommentToPost(c, nextNumber++);
+        freshPosts.push(parentPost);
+        if (existingById && parentPost.id) existingById.set(String(parentPost.id), parentPost);
+      }
+
+      const rawReplies = Array.isArray(c?._expandedReplies)
+        ? c._expandedReplies
+        : (Array.isArray(c?.reply_infos) ? c.reply_infos : []);
+      if (!rawReplies.length) continue;
+
+      const sortedReplies = [...rawReplies].sort(
+        (a, b) => Number(a?.reply_info?.ctime || 0) - Number(b?.reply_info?.ctime || 0)
+      );
+      const replyPostById = new Map();
+      if (existingById) {
+        for (const [eid, ep] of existingById.entries()) {
+          replyPostById.set(String(eid), ep);
+        }
+      }
+      for (const r of sortedReplies) {
+        const rid = String(r?.reply_info?.reply_id || "");
+        if (rid && existingById?.has(rid)) {
+          replyPostById.set(rid, existingById.get(rid));
+          continue;
+        }
+        const replyPost = mapJuejinSubReplyToPost(r, nextNumber++, parentPost, replyPostById);
+        freshPosts.push(replyPost);
+        if (replyPost.id) {
+          replyPostById.set(String(replyPost.id), replyPost);
+          if (existingById) existingById.set(String(replyPost.id), replyPost);
+        }
+      }
+    }
+    return freshPosts;
+  }
+
   async function fetchJuejinPinsList(categoryPath, cursor = "0") {
     const cat = String(categoryPath || "recommend");
     let endpoint = "/recommend_api/v1/short_msg/recommend";
@@ -29094,19 +29209,21 @@ ${replySectionGuide}
       comments = commentResp.data || [];
       commentCursor = commentResp.cursor || "0";
       commentHasMore = Boolean(commentResp.has_more);
+      await hydrateJuejinCommentReplies(comments, signal);
     } catch (e) {
       console.warn("[juejin-wecom] fetch comments failed", e);
     }
     const opPost = mapJuejinPinToPost(pin);
-    const commentPosts = comments.map((c, i) => mapJuejinCommentToPost(c, i + 2));
+    const commentPosts = flattenJuejinCommentsAndReplies(comments, 2);
     const allPosts = [opPost, ...commentPosts];
     const stream = [String(pinId), ...commentPosts.map((p) => String(p.id))];
+    const totalReplyCount = Math.max(Number(pin?.msg_Info?.comment_count || 0), Math.max(0, allPosts.length - 1));
     return {
       id: String(pinId),
       title: pin.author_user_info?.user_name ? `${pin.author_user_info.user_name} 的沸点` : "沸点详情",
       slug: "pin",
       posts_count: allPosts.length,
-      reply_count: Math.max(0, allPosts.length - 1),
+      reply_count: totalReplyCount,
       juejin_pin: pin,
       juejin_cursor: commentCursor,
       juejin_has_more: commentHasMore,
@@ -50770,11 +50887,16 @@ ${replySectionGuide}
           client_type: 2608
         });
         const comments = commentRes.data || [];
+        await hydrateJuejinCommentReplies(comments);
+        const existingById = new Map();
+        for (const ep of chatState.postsByNumber.values()) {
+          if (ep?.id != null) existingById.set(String(ep.id), ep);
+        }
         const currentMaxNumber = Math.max(...[...chatState.postsByNumber.keys()], 1);
-        const freshPosts = comments.map((c, i) => mapJuejinCommentToPost(c, currentMaxNumber + i + 1));
+        const freshPosts = flattenJuejinCommentsAndReplies(comments, currentMaxNumber + 1, existingById);
         if (freshPosts.length) {
           chatState.stream = chatState.stream.concat(freshPosts.map((p) => p.id));
-          appendFreshPosts(freshPosts, body, { scroll: false, flat: true });
+          appendFreshPosts(freshPosts, body, { scroll: false });
         }
         chatState.juejinCursor = commentRes.cursor;
         chatState.juejinHasMore = Boolean(commentRes.has_more);
@@ -51463,30 +51585,35 @@ ${replySectionGuide}
       if (!currentBody || !isSameTopic(currentBody.dataset.topicId, topicId)) return 0;
       const prevScrollTop = currentBody.scrollTop;
 
-      const renderedPostIds = new Set(
-        [...currentBody.querySelectorAll(".wecom-msg[data-post-id]")]
-          .map((node) => String(node.dataset.postId))
-          .filter(Boolean)
-      );
-
       const rawComments = commentResp?.data || [];
-      const freshRaw = rawComments.filter((c) => {
-        const cid = String(c?.comment_info?.comment_id || "");
-        return cid && !renderedPostIds.has(cid);
-      });
-
-      if (!freshRaw.length) return 0;
+      await hydrateJuejinCommentReplies(rawComments);
+      const existingById = new Map();
+      for (const ep of chatState.postsByNumber.values()) {
+        if (ep?.id != null) existingById.set(String(ep.id), ep);
+      }
+      for (const node of currentBody.querySelectorAll(".wecom-msg[data-post-id]")) {
+        const pid = String(node.dataset.postId || "");
+        const pnum = Number(node.dataset.postNumber || 0);
+        if (pid && pnum > 0 && !existingById.has(pid)) {
+          existingById.set(pid, {
+            id: pid,
+            post_number: pnum,
+            username: node.querySelector(".wecom-msg-name")?.textContent?.trim() || "掘友"
+          });
+        }
+      }
       if (!isSameTopic(chatState.topicId, topicId)) return 0;
 
       // 保持时间正序
-      freshRaw.sort((a, b) => Number(a?.comment_info?.ctime || 0) - Number(b?.comment_info?.ctime || 0));
+      const sortedComments = [...rawComments].sort((a, b) => Number(a?.comment_info?.ctime || 0) - Number(b?.comment_info?.ctime || 0));
 
       const existingFloors = [...currentBody.querySelectorAll(".wecom-msg[data-post-number]")]
         .map((node) => Number(node.dataset.postNumber))
         .filter((n) => Number.isFinite(n) && n > 0);
       const maxFloor = existingFloors.length ? Math.max(...existingFloors) : 1;
 
-      const freshPosts = freshRaw.map((c, i) => mapJuejinCommentToPost(c, maxFloor + 1 + i));
+      const freshPosts = flattenJuejinCommentsAndReplies(sortedComments, maxFloor + 1, existingById);
+      if (!freshPosts.length) return 0;
 
       for (const post of freshPosts) {
         if (!chatState.stream.includes(post.id)) {

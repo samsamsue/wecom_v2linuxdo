@@ -16957,3 +16957,89 @@ test("Test 221: Switching to Zhihu defaults to '/' instead of '/hot' and group p
     "group click handler and Esc shortcut must use isGroupPanelOpen() to toggle closed cleanly"
   );
 });
+
+test("Test 222: Juejin comments expand nested reply_infos and /reply/list sub-replies into conversation tree", async () => {
+  const vm = require("node:vm");
+  const start = scriptContent.indexOf("  function formatJuejinCookedContent(");
+  const end = scriptContent.indexOf("  async function fetchJuejinPinsList(", start);
+  const treeStart = scriptContent.indexOf("  function buildConversationTree(posts) {");
+  const treeEnd = scriptContent.indexOf("  function flattenReplies(", treeStart);
+  assert.ok(start > 0 && end > start && treeStart > 0 && treeEnd > treeStart, "must locate Juejin comment and tree builders");
+
+  const replyListCalls = [];
+  const ctx = {
+    IS_V2EX: false,
+    postNumberOf: (p) => Number(p?.post_number) || 0,
+    escapeHtml: (s) => String(s ?? ""),
+    juejinApi: async (path, body) => {
+      replyListCalls.push({ path, body });
+      if (path === "/interact_api/v1/reply/list" && body.comment_id === "c1") {
+        return {
+          data: [
+            {
+              reply_info: { reply_id: "r1", comment_id: "c1", reply_content: "第一条子回复", ctime: 100 },
+              user_info: { user_name: "Alice" }
+            },
+            {
+              reply_info: { reply_id: "r2", comment_id: "c1", reply_comment_id: "r1", reply_content: "回复 Alice 的子回复", ctime: 200 },
+              user_info: { user_name: "Bob" },
+              reply_user: { user_name: "Alice" }
+            }
+          ]
+        };
+      }
+      return { data: [] };
+    },
+    Promise,
+    Set,
+    Map,
+    Array,
+    Number,
+    String,
+    Boolean,
+    Date,
+  };
+  const code = [scriptContent.slice(start, end), scriptContent.slice(treeStart, treeEnd)].join("\n");
+  vm.runInNewContext(
+    `${code}\nthis.hydrateJuejinCommentReplies = hydrateJuejinCommentReplies;\nthis.flattenJuejinCommentsAndReplies = flattenJuejinCommentsAndReplies;\nthis.buildConversationTree = buildConversationTree;`,
+    ctx
+  );
+
+  const comments = [{
+    comment_info: { comment_id: "c1", comment_content: "主评论", ctime: 50, reply_count: 2 },
+    user_info: { user_name: "Owner" },
+    reply_infos: [{
+      reply_info: { reply_id: "r1", comment_id: "c1", reply_content: "第一条子回复", ctime: 100 },
+      user_info: { user_name: "Alice" }
+    }]
+  }];
+
+  await ctx.hydrateJuejinCommentReplies(comments);
+  assert.strictEqual(replyListCalls.length, 1, "must fetch /interact_api/v1/reply/list when reply_count > inline reply_infos.length");
+
+  const posts = ctx.flattenJuejinCommentsAndReplies(comments, 2);
+  assert.strictEqual(posts.length, 3, "must expand main comment plus both sub-replies");
+  assert.strictEqual(posts[0].id, "c1");
+  assert.strictEqual(posts[0].post_number, 2);
+  assert.strictEqual(posts[1].id, "r1");
+  assert.strictEqual(posts[1].reply_to_post_number, 2);
+  assert.strictEqual(posts[1].reply_to_user.username, "Owner");
+  assert.strictEqual(posts[2].id, "r2");
+  assert.strictEqual(posts[2].reply_to_post_number, 3, "reply targeting r1 must link to r1's post_number");
+  assert.strictEqual(posts[2].reply_to_user.username, "Alice");
+
+  // Thread tree builder nests c1 -> r1 -> r2 cleanly
+  const op = { id: "pin1", post_number: 1, floor: 0 };
+  const roots = ctx.buildConversationTree([op, ...posts]);
+  assert.strictEqual(roots.length, 2, "OP and top-level comment c1 stay at root level");
+  assert.strictEqual(roots[1].children.length, 1);
+  assert.strictEqual(roots[1].children[0].id, "r1");
+  assert.strictEqual(roots[1].children[0].children[0].id, "r2");
+
+  // Incremental live poll only emits brand-new sub-replies without duplicating existing comment/reply
+  const existingById = new Map(posts.slice(0, 2).map((p) => [p.id, p]));
+  const incremental = ctx.flattenJuejinCommentsAndReplies(comments, 4, existingById);
+  assert.strictEqual(incremental.length, 1);
+  assert.strictEqual(incremental[0].id, "r2");
+  assert.strictEqual(incremental[0].reply_to_post_number, 3);
+});
