@@ -5390,8 +5390,8 @@ test("Linux DO like button provides immediate visual feedback, optimistic badge 
     "handleMessageToolClick must consume click event before handling like"
   );
   assert.ok(
-    scriptContent.includes('if (action === "like") return toggleLike(Number(message.dataset.postId), button, message);'),
-    "handleMessageToolClick must pass message element to toggleLike"
+    scriptContent.includes('if (action === "like") return toggleLike((IS_JUEJIN || IS_ZHIHU) ? (message.dataset.postId || message.dataset.commentId || "") : Number(message.dataset.postId), button, message);'),
+    "handleMessageToolClick must pass message element and preserve string IDs for Juejin/Zhihu"
   );
 
   // 2. Functional simulation of toggleLike optimistic DOM updates and error rollback
@@ -17586,5 +17586,254 @@ test("mapZhihuNotificationItemToTopic and fetchZhihuTopicData parse rich notific
   assert.ok(
     scriptContent.includes('(!IS_ZHIHU || !String(topicId).startsWith("notif_"))'),
     "conv click handler must guard Zhihu PopStateEvent against notif_ items"
+  );
+});
+
+// Test 230: toggleLike & syncMsgLikeView update Juejin and Zhihu UI badges, buttons, stats, and nested threads
+test("toggleLike and syncMsgLikeView update Juejin and Zhihu DOM badges, stats, and string IDs cleanly", async () => {
+  const vm = require("node:vm");
+  const findStart = scriptContent.indexOf("  function findOwnMsgElement(");
+  const findEnd = scriptContent.indexOf("  function setBubbleLayoutButtonState(", findStart);
+  const likeStart = scriptContent.indexOf("  function syncMsgLikeView(");
+  const likeEnd = scriptContent.indexOf("  function discourseRequire(", likeStart);
+  assert.ok(findStart > 0 && findEnd > findStart && likeStart > 0 && likeEnd > likeStart, "must locate findOwnMsgElement, syncMsgLikeView, and toggleLike");
+
+  // Minimal DOM Element mock supporting querySelector/querySelectorAll/closest/matches/classList
+  function makeClassList(initial = []) {
+    const set = new Set(initial.filter(Boolean));
+    return {
+      add(...cls) { cls.forEach((c) => c && set.add(c)); },
+      remove(...cls) { cls.forEach((c) => set.delete(c)); },
+      contains(c) { return set.has(c); },
+      toggle(c, force) {
+        if (force === true) { set.add(c); return true; }
+        if (force === false) { set.delete(c); return false; }
+        if (set.has(c)) { set.delete(c); return false; }
+        set.add(c);
+        return true;
+      },
+      toString() { return Array.from(set).join(" "); }
+    };
+  }
+  function makeEl({ tag = "div", classes = [], dataset = {}, attrs = {}, textContent = "" } = {}) {
+    const el = {
+      tagName: tag.toUpperCase(),
+      classList: makeClassList(classes),
+      dataset: { ...dataset },
+      attrs: { ...attrs },
+      style: {},
+      children: [],
+      parentElement: null,
+      title: "",
+      _text: textContent,
+      get className() { return el.classList.toString(); },
+      set className(val) { el.classList = makeClassList(String(val || "").split(/\s+/)); },
+      get textContent() { return el._text; },
+      set textContent(v) { el._text = String(v ?? ""); },
+      set innerHTML(html) {
+        el._innerHTML = String(html);
+        if (html.includes("wecom-msg-like-num")) {
+          const m = html.match(/wecom-msg-like-num">([^<]*)</);
+          const numEl = makeEl({ tag: "span", classes: ["wecom-msg-like-num"], textContent: m ? m[1] : "1" });
+          el.children = [numEl];
+          numEl.parentElement = el;
+        }
+      },
+      appendChild(child) {
+        child.parentElement = el;
+        el.children.push(child);
+        return child;
+      },
+      remove() {
+        if (el.parentElement) {
+          el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+          el.parentElement = null;
+        }
+      },
+      setAttribute(k, v) { el.attrs[k] = String(v); },
+      removeAttribute(k) { delete el.attrs[k]; },
+      matches(sel) {
+        return sel.split(",").map((s) => s.trim()).some((s) => s.startsWith(".") && el.classList.contains(s.slice(1)));
+      },
+      closest(sel) {
+        let cur = el;
+        while (cur) {
+          if (cur.matches(sel)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      },
+      querySelectorAll(sel) {
+        const res = [];
+        const walk = (node) => {
+          for (const ch of node.children || []) {
+            if (ch.matches(sel)) res.push(ch);
+            walk(ch);
+          }
+        };
+        walk(el);
+        return res;
+      },
+      querySelector(sel) {
+        return el.querySelectorAll(sel)[0] || null;
+      }
+    };
+    return el;
+  }
+
+  function buildMsgEl({ postId = "", postNumber = 1, commentId = "", initialCount = 0, childCount = null, articleStats = null, liked = false } = {}) {
+    const msg = makeEl({
+      classes: ["wecom-msg"],
+      dataset: {
+        ...(postId ? { postId: String(postId) } : {}),
+        ...(postNumber ? { postNumber: String(postNumber) } : {}),
+        ...(commentId ? { commentId: String(commentId) } : {})
+      }
+    });
+    const meta = makeEl({ tag: "span", classes: ["wecom-msg-meta"] });
+    if (articleStats) {
+      const statsEl = makeEl({
+        tag: "span",
+        classes: ["wecom-zhihu-topic-stats"],
+        textContent: `获赞 ${articleStats.voteup} · 评论 ${articleStats.comments}`
+      });
+      meta.appendChild(statsEl);
+    }
+    if (initialCount > 0) {
+      const badge = makeEl({ tag: "span", classes: ["wecom-msg-likes"] });
+      const numEl = makeEl({ tag: "span", classes: ["wecom-msg-like-num"], textContent: String(initialCount) });
+      badge.appendChild(numEl);
+      meta.appendChild(badge);
+    }
+    msg.appendChild(meta);
+
+    if (childCount != null) {
+      const childWrap = makeEl({ classes: ["wecom-reply-children"] });
+      const childBuilt = buildMsgEl({ postId: "9999999999999999999", postNumber: 99, initialCount: childCount });
+      childWrap.appendChild(childBuilt.msg);
+      msg.appendChild(childWrap);
+    }
+
+    const btn = makeEl({ tag: "button", classes: ["wecom-msg-tool", ...(liked ? ["liked"] : [])] });
+    const btnLabel = makeEl({ tag: "span", classes: ["wecom-msg-tool-label"], textContent: "点赞" });
+    btn.appendChild(btnLabel);
+    msg.appendChild(btn);
+
+    return { msg, meta, btn, btnLabel };
+  }
+
+  const juejinCalls = [];
+  const zhihuCalls = [];
+  const toasts = [];
+  const ctx = {
+    IS_LINUXDO: false,
+    IS_V2EX: false,
+    IS_ZHIHU: false,
+    IS_JUEJIN: true,
+    ICONS: { heart: "<svg/>", like: "<svg/>" },
+    document: {
+      createElement: (tag) => makeEl({ tag }),
+      querySelector: () => null
+    },
+    likedPosts: new Set(),
+    activeLikingPosts: new Set(),
+    activeConfirmingPosts: new Set(),
+    chatState: {
+      topicId: "",
+      slug: "",
+      topicData: {},
+      postsByNumber: new Map()
+    },
+    zhihuCommentThreadState: {
+      active: false,
+      comments: []
+    },
+    showWecomToast: (msg, type) => toasts.push({ msg, type }),
+    juejinApi: async (endpoint, body) => { juejinCalls.push({ endpoint, body }); return { err_no: 0 }; },
+    zhihuApi: async (endpoint, opts) => { zhihuCalls.push({ endpoint, opts }); return { ok: true }; },
+    Promise, Date, String, Number, Boolean, Array, Object, Set, Map, Math, parseInt, JSON
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(findStart, findEnd)}\n${scriptContent.slice(likeStart, likeEnd)}\nthis.toggleLike = toggleLike;\nthis.syncMsgLikeView = syncMsgLikeView;`,
+    ctx
+  );
+
+  // 1. Juejin pin comment with 0 likes + nested child with 3 likes -> 0->1 creates own badge, leaves child untouched!
+  const commentId19 = "7601234567890123456";
+  ctx.chatState.postsByNumber.set(2, { id: commentId19, post_number: 2, like_count: 0, liked: false });
+  const jComment = buildMsgEl({ postId: commentId19, postNumber: 2, initialCount: 0, childCount: 3 });
+  await ctx.toggleLike(commentId19, jComment.btn, jComment.msg);
+  assert.strictEqual(juejinCalls[0].endpoint, "/interact_api/v1/digg/save");
+  assert.strictEqual(juejinCalls[0].body.item_id, commentId19, "19-digit ID must not lose precision");
+  assert.strictEqual(juejinCalls[0].body.item_type, 5);
+  assert.strictEqual(jComment.btn.classList.contains("liked"), true);
+  assert.strictEqual(jComment.btnLabel.textContent, "已赞");
+  assert.strictEqual(jComment.msg.attrs["data-liked"], "1");
+  assert.strictEqual(jComment.meta.querySelector(".wecom-msg-like-num")?.textContent, "1", "must create own badge");
+  const childMsg = jComment.meta.parentElement.querySelector(".wecom-reply-children").querySelector(".wecom-msg");
+  assert.strictEqual(childMsg.querySelector(".wecom-msg-like-num")?.textContent, "3", "must not touch child badge");
+  assert.strictEqual(ctx.chatState.postsByNumber.get(2).like_count, 1);
+  assert.strictEqual(ctx.chatState.postsByNumber.get(2).liked, true);
+
+  // Unlike 1 -> 0 removes badge cleanly
+  await ctx.toggleLike(commentId19, jComment.btn, jComment.msg);
+  assert.strictEqual(juejinCalls[1].endpoint, "/interact_api/v1/digg/cancel");
+  assert.strictEqual(jComment.meta.querySelector(".wecom-msg-likes"), null, "0 likes removes badge");
+  assert.strictEqual(jComment.btnLabel.textContent, "点赞");
+  assert.strictEqual(ctx.chatState.postsByNumber.get(2).like_count, 0);
+  assert.strictEqual(ctx.chatState.postsByNumber.get(2).liked, false);
+
+  // 2. Juejin Article OP (art_...) unwraps art_ for API item_id + item_type 2
+  ctx.chatState.topicId = "art_7498765432109876543";
+  ctx.chatState.slug = "post";
+  ctx.chatState.topicData = { juejin_item_type: 2 };
+  ctx.chatState.postsByNumber.set(1, { id: "art_7498765432109876543", post_number: 1, like_count: 5, liked: false });
+  const jArt = buildMsgEl({ postId: "art_7498765432109876543", postNumber: 1, initialCount: 5 });
+  await ctx.toggleLike("art_7498765432109876543", jArt.btn, jArt.msg);
+  assert.strictEqual(juejinCalls[2].body.item_id, "7498765432109876543");
+  assert.strictEqual(juejinCalls[2].body.item_type, 2);
+  assert.strictEqual(jArt.meta.querySelector(".wecom-msg-like-num")?.textContent, "6");
+  assert.strictEqual(ctx.likedPosts.has("art_7498765432109876543"), true);
+
+  // 3. Zhihu Article OP (p_688776655) updates /articles/ endpoint, badge, AND .wecom-zhihu-topic-stats
+  ctx.IS_JUEJIN = false;
+  ctx.IS_ZHIHU = true;
+  ctx.chatState.topicId = "p_688776655";
+  ctx.chatState.slug = "article";
+  ctx.chatState.postsByNumber.set(1, {
+    id: "688776655",
+    post_number: 1,
+    like_count: 10,
+    liked: false,
+    zhihu_topic_stats: { voteup: 10, comments: 3, isArticle: true }
+  });
+  const zArt = buildMsgEl({
+    postId: "688776655",
+    postNumber: 1,
+    initialCount: 10,
+    articleStats: { voteup: 10, comments: 3 }
+  });
+  await ctx.toggleLike("688776655", zArt.btn, zArt.msg);
+  assert.strictEqual(zhihuCalls[0].endpoint, "/api/v4/articles/688776655/voters");
+  assert.strictEqual(zArt.btnLabel.textContent, "已赞同");
+  assert.strictEqual(zArt.meta.querySelector(".wecom-msg-like-num")?.textContent, "11");
+  assert.strictEqual(zArt.meta.querySelector(".wecom-zhihu-topic-stats")?.textContent, "获赞 11 · 评论 3");
+  assert.strictEqual(ctx.likedPosts.has("688776655"), true);
+
+  // 4. Zhihu Comment with 0 likes + child reply -> creates own badge and syncs zhihuCommentThreadState
+  ctx.zhihuCommentThreadState.active = true;
+  ctx.zhihuCommentThreadState.comments = [{ id: "10899887766", voteCount: 0, liked: false, children: [] }];
+  const zComm = buildMsgEl({ commentId: "10899887766", postNumber: 1, initialCount: 0, childCount: 4 });
+  await ctx.toggleLike("10899887766", zComm.btn, zComm.msg);
+  assert.strictEqual(zhihuCalls[1].endpoint, "/api/v4/comment_v5/comments/10899887766/like");
+  assert.strictEqual(zhihuCalls[1].opts.method, "POST");
+  assert.strictEqual(zComm.meta.querySelector(".wecom-msg-like-num")?.textContent, "1");
+  assert.strictEqual(ctx.zhihuCommentThreadState.comments[0].voteCount, 1);
+  assert.strictEqual(ctx.zhihuCommentThreadState.comments[0].liked, true);
+  assert.strictEqual(
+    zComm.msg.querySelector(".wecom-reply-children").querySelector(".wecom-msg").querySelector(".wecom-msg-like-num")?.textContent,
+    "4",
+    "Zhihu comment parent update must not mutate child badge"
   );
 });

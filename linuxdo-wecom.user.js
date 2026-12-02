@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.104
+// @version      0.8.105
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -6727,6 +6727,18 @@
     }
     .wecom-msg-likes .wecom-msg-like-num {
       font-variant-numeric: tabular-nums;
+    }
+    .wecom-msg-likes.is-liked,
+    .wecom-msg[data-liked="1"] > .wecom-msg-content > .wecom-msg-header .wecom-msg-likes,
+    .wecom-msg[data-liked="1"] > .wecom-reddit-row > .wecom-msg-content > .wecom-msg-header .wecom-msg-likes {
+      color: var(--wc-accent, #2480EB);
+      font-weight: 500;
+    }
+    .wecom-msg-likes.is-liked svg,
+    .wecom-msg[data-liked="1"] > .wecom-msg-content > .wecom-msg-header .wecom-msg-likes svg,
+    .wecom-msg[data-liked="1"] > .wecom-reddit-row > .wecom-msg-content > .wecom-msg-header .wecom-msg-likes svg {
+      color: var(--wc-accent, #2480EB);
+      fill: currentColor;
     }
     .wecom-msg-time-sep {
       align-self: center;
@@ -25849,7 +25861,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.104";
+  const SCRIPT_VERSION = "0.8.105";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -30408,6 +30420,7 @@ ${replySectionGuide}
       raw: art.content || art.excerpt || title,
       created_at: new Date(artTimeMs).toISOString(),
       like_count: voteCount,
+      liked: Boolean(art.relationship?.voting === 1),
       user_id: author.id || urlToken,
       url_token: urlToken,
       author_id: author.id || urlToken,
@@ -42336,7 +42349,7 @@ ${replySectionGuide}
       }
       return executeSelectionQuote(rawText, message);
     }
-    if (action === "like") return toggleLike(Number(message.dataset.postId), button, message);
+    if (action === "like") return toggleLike((IS_JUEJIN || IS_ZHIHU) ? (message.dataset.postId || message.dataset.commentId || "") : Number(message.dataset.postId), button, message);
     if (action === "reply") {
       if (IS_ZHIHU) {
         if (zhihuCommentThreadState.active) {
@@ -45074,7 +45087,8 @@ ${replySectionGuide}
     } else {
       avatar = escapeHtml(avatarLetter(displayName));
     }
-    const liked = post.id && likedPosts.has(post.id) ? " liked" : "";
+    const isPostLiked = Boolean(post.id && (likedPosts.has(post.id) || likedPosts.has(String(post.id))));
+    const liked = isPostLiked ? " liked" : "";
     const isBookmarked = booleanFlag(post.bookmarked) || Boolean(post.bookmark_id);
     const bookmarkClass = isBookmarked ? " bookmarked" : "";
     const bookmarkLabel = isBookmarked ? "编辑楼层书签" : "收藏本楼层";
@@ -45133,6 +45147,7 @@ ${replySectionGuide}
       : "";
     const likeCount = Number(post.like_count) || (post.actions_summary || []).find((a) => a.id === 2)?.count || 0;
     const likeLabel = IS_V2EX ? "感谢回复" : (IS_ZHIHU ? "赞同" : "点赞");
+    const likedLabel = IS_V2EX ? "已感谢" : (IS_ZHIHU ? "已赞同" : "已赞");
     const likeToolIcon = IS_V2EX ? ICONS.heart : ICONS.like;
     const copyButton = msgToolItemHtml({ action: "copy", icon: ICONS.copy, label: "复制", title: "复制消息内容" });
     const quoteButton = msgToolItemHtml({ action: "quote", icon: ICONS.quote, label: "引用", title: "引用回复" });
@@ -45140,9 +45155,10 @@ ${replySectionGuide}
     const likeButton = msgToolItemHtml({
       action: "like",
       icon: likeToolIcon,
-      label: likeLabel,
+      label: isPostLiked ? likedLabel : likeLabel,
       title: likeLabel,
-      extraClass: liked.trim()
+      extraClass: liked.trim(),
+      extraAttrs: `aria-pressed="${isPostLiked}"`
     });
     const layoutToggleTool = msgToolItemHtml({
       action: "toggle-layout",
@@ -45196,11 +45212,12 @@ ${replySectionGuide}
     const hasChildren = Boolean(childrenHtml);
     const isOpSpeaker = isTopicOpPost(post);
     const opAttr = isOpSpeaker ? ' data-is-op="1"' : "";
+    const likedAttr = isPostLiked ? ' data-liked="1"' : "";
     const opBadgeHtml = renderOpBadgeHtml(isOpSpeaker);
 
     if (!isReddit) {
       return `
-      <div class="wecom-msg wecom-msg-${side}${threadClass}" data-post-number="${post.post_number}"${post.id ? ` data-post-id="${post.id}"` : ""}${post.floor != null ? ` data-floor="${post.floor}"` : ""}${threadAttr} data-username="${escapeHtml(post.username || "")}"${me ? ' data-mine="1"' : ""}${opAttr}${post.zhihu_pending ? ' data-zhihu-pending="1"' : ""}>
+      <div class="wecom-msg wecom-msg-${side}${threadClass}" data-post-number="${post.post_number}"${post.id ? ` data-post-id="${post.id}"` : ""}${post.floor != null ? ` data-floor="${post.floor}"` : ""}${threadAttr} data-username="${escapeHtml(post.username || "")}"${me ? ' data-mine="1"' : ""}${opAttr}${likedAttr}${post.zhihu_pending ? ' data-zhihu-pending="1"' : ""}>
         <span class="wecom-msg-avatar" style="background:${avatarBg}"${userCardAttributes(post)}>${avatar}</span>
         <div class="wecom-msg-content">
           <div class="wecom-msg-header">
@@ -45223,7 +45240,7 @@ ${replySectionGuide}
     }
 
     return `
-      <div class="wecom-msg wecom-reddit-node shreddit-comment wecom-msg-${side}${threadClass}" data-post-number="${post.post_number}"${post.id ? ` data-post-id="${post.id}"` : ""}${post.floor != null ? ` data-floor="${post.floor}"` : ""}${threadAttr} data-username="${escapeHtml(post.username || "")}"${me ? ' data-mine="1"' : ""}${opAttr}${post.zhihu_pending ? ' data-zhihu-pending="1"' : ""}>
+      <div class="wecom-msg wecom-reddit-node shreddit-comment wecom-msg-${side}${threadClass}" data-post-number="${post.post_number}"${post.id ? ` data-post-id="${post.id}"` : ""}${post.floor != null ? ` data-floor="${post.floor}"` : ""}${threadAttr} data-username="${escapeHtml(post.username || "")}"${me ? ' data-mine="1"' : ""}${opAttr}${likedAttr}${post.zhihu_pending ? ' data-zhihu-pending="1"' : ""}>
         <div class="wecom-reddit-row">
           <div class="wecom-reddit-gutter">
             <span class="wecom-msg-avatar wecom-reddit-avatar" style="background:${avatarBg}"${userCardAttributes(post)}>${avatar}</span>
@@ -46073,10 +46090,129 @@ ${replySectionGuide}
   const activeLikingPosts = new Set();
   const activeConfirmingPosts = new Set();
 
+  function syncMsgLikeView(msg, btn, {
+    targetId = "",
+    nextLiked = false,
+    delta = 0,
+    likeLabel = "点赞",
+    likedLabel = "已赞",
+    countTitleSuffix = "",
+    badgeClass = "wecom-msg-likes",
+    preserveZeroBadge = false
+  } = {}) {
+    const cleanId = targetId != null ? String(targetId).trim() : "";
+    if (cleanId) {
+      if (nextLiked) {
+        likedPosts.add(cleanId);
+      } else {
+        likedPosts.delete(cleanId);
+      }
+    }
+    if (msg) {
+      if (nextLiked) {
+        msg.setAttribute?.("data-liked", "1");
+      } else {
+        msg.removeAttribute?.("data-liked");
+      }
+    }
+    if (btn) {
+      btn.classList?.toggle?.("liked", Boolean(nextLiked));
+      btn.setAttribute?.("aria-pressed", String(Boolean(nextLiked)));
+      const labelText = nextLiked ? likedLabel : likeLabel;
+      btn.title = labelText;
+      const labelEl = btn.querySelector?.(".wecom-msg-tool-label");
+      if (labelEl) labelEl.textContent = labelText;
+    }
+
+    const ownFinder = (selector) => {
+      if (!msg) return null;
+      if (typeof findOwnMsgElement === "function") {
+        return findOwnMsgElement(msg, selector, ".wecom-msg");
+      }
+      return msg.querySelector?.(selector) || null;
+    };
+
+    const postNumber = Number(msg?.dataset?.postNumber);
+    const postModel = postNumber && typeof chatState !== "undefined" ? chatState.postsByNumber?.get(postNumber) : null;
+    const isCommentMsg = Boolean(msg?.dataset?.commentId);
+
+    const likeNumEl = ownFinder(".wecom-msg-like-num");
+    const existingBadge = ownFinder(".wecom-msg-likes");
+    const currentFromDom = likeNumEl ? (parseInt(String(likeNumEl.textContent || "").trim(), 10) || 0) : null;
+    const baseCount = currentFromDom !== null
+      ? currentFromDom
+      : (!isCommentMsg && postModel ? (Number(postModel.like_count) || 0) : 0);
+    const nextCount = Math.max(0, baseCount + delta);
+
+    if (postModel && !isCommentMsg) {
+      postModel.liked = Boolean(nextLiked);
+      if (currentFromDom !== null || delta !== 0) {
+        postModel.like_count = nextCount;
+      }
+      if (postModel.zhihu_topic_stats?.isArticle) {
+        postModel.zhihu_topic_stats.voteup = nextCount;
+        const statsEl = ownFinder(".wecom-zhihu-topic-stats");
+        if (statsEl) {
+          const vFmt = nextCount > 10000 ? `${(nextCount / 10000).toFixed(1)}万` : String(nextCount);
+          const comments = Number(postModel.zhihu_topic_stats.comments || 0);
+          statsEl.textContent = `获赞 ${vFmt} · 评论 ${comments}`;
+          statsEl.title = `获赞 ${nextCount}，评论 ${comments}`;
+        }
+      }
+    }
+
+    if (isCommentMsg && typeof zhihuCommentThreadState !== "undefined" && zhihuCommentThreadState.active) {
+      const cleanCommentId = String(msg.dataset.commentId);
+      const syncCommentList = (list) => {
+        for (const item of list || []) {
+          if (!item) continue;
+          if (String(item.id) === cleanCommentId) {
+            item.liked = Boolean(nextLiked);
+            item.voteCount = nextCount;
+            return true;
+          }
+          if (Array.isArray(item.children) && syncCommentList(item.children)) {
+            return true;
+          }
+        }
+        return false;
+      };
+      syncCommentList(zhihuCommentThreadState.comments);
+    }
+
+    if (likeNumEl) {
+      if (nextCount === 0 && !preserveZeroBadge) {
+        existingBadge?.remove?.();
+      } else {
+        likeNumEl.textContent = String(nextCount);
+        if (existingBadge) {
+          if (existingBadge.style) existingBadge.style.display = "";
+          existingBadge.classList?.toggle?.("is-liked", Boolean(nextLiked));
+          existingBadge.title = `${likeLabel}：${nextCount}${countTitleSuffix}`;
+        }
+      }
+    } else if (nextCount > 0 && msg) {
+      const meta = ownFinder(".wecom-msg-meta");
+      if (meta && typeof document !== "undefined") {
+        const badge = document.createElement("span");
+        badge.className = `${badgeClass}${nextLiked ? " is-liked" : ""}`;
+        badge.title = `${likeLabel}：${nextCount}${countTitleSuffix}`;
+        const heartIcon = (typeof ICONS !== "undefined" && ICONS.heart) ? ICONS.heart : "♥";
+        badge.innerHTML = `<span class="wecom-msg-like-icon">${heartIcon}</span><span class="wecom-msg-like-num">${nextCount}</span>`;
+        meta.appendChild(badge);
+      }
+    }
+
+    return nextCount;
+  }
+
   async function toggleLike(postId, btn, msgEl) {
     const msg = msgEl || btn?.closest?.(".wecom-msg");
+    if (msg && (IS_JUEJIN || IS_ZHIHU)) {
+      postId = msg.dataset?.postId || msg.dataset?.commentId || (postId ? String(postId) : "");
+    }
     if (!postId && msg) {
-      postId = (IS_JUEJIN || IS_ZHIHU) ? msg.dataset?.postId : Number(msg.dataset?.postId);
+      postId = (IS_JUEJIN || IS_ZHIHU) ? (msg.dataset?.postId || msg.dataset?.commentId) : Number(msg.dataset?.postId);
       if (!postId) {
         const postNumber = Number(msg.dataset?.postNumber);
         const post = chatState.postsByNumber?.get(postNumber);
@@ -46090,14 +46226,21 @@ ${replySectionGuide}
       return;
     }
 
-    if (activeLikingPosts.has(postId) || activeConfirmingPosts.has(postId)) return;
+    if (activeLikingPosts.has(postId) || activeLikingPosts.has(String(postId)) || activeConfirmingPosts.has(postId)) return;
 
     try {
       if (IS_ZHIHU) {
         const commentId = msg?.dataset?.commentId;
         const isOp = Number(msg?.dataset?.postNumber) === 1;
-        const targetId = commentId || (isOp ? String(chatState.topicId || postId) : String(msg?.dataset?.postId || postId));
-        const isLiked = btn.classList.contains("liked");
+        const postModel = isOp && !commentId ? chatState.postsByNumber?.get(1) : null;
+        const rawTopicId = String(chatState.topicId || postModel?.id || postId || "");
+        const cleanTopicId = rawTopicId.replace(/^p_/, "");
+        const isArticleOp = Boolean(isOp && !commentId && (rawTopicId.startsWith("p_") || postModel?.zhihu_topic_stats?.isArticle || chatState.slug === "article"));
+        const targetId = commentId
+          ? String(commentId)
+          : (isOp ? String(postModel?.id || cleanTopicId || postId) : String(msg?.dataset?.postId || postId));
+        if (activeLikingPosts.has(targetId)) return;
+        const isLiked = Boolean(btn?.classList?.contains?.("liked") || likedPosts.has(targetId));
         activeLikingPosts.add(targetId);
         try {
           if (commentId) {
@@ -46108,7 +46251,7 @@ ${replySectionGuide}
               });
             } catch (_) {}
           } else {
-            // Answer upvote
+            // Answer / Article upvote
             let clickedNative = false;
             try {
               const nativeVoteBtn = document.querySelector(
@@ -46122,7 +46265,10 @@ ${replySectionGuide}
 
             if (!clickedNative) {
               try {
-                await zhihuApi(`/api/v4/answers/${targetId}/voters`, {
+                const voteEndpoint = isArticleOp
+                  ? `/api/v4/articles/${cleanTopicId || targetId}/voters`
+                  : `/api/v4/answers/${targetId}/voters`;
+                await zhihuApi(voteEndpoint, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ type: isLiked ? "neutral" : "up" })
@@ -46131,37 +46277,18 @@ ${replySectionGuide}
             }
           }
 
-          let likeNumEl = msg?.querySelector(".wecom-msg-like-num");
-          let likesBadge = msg?.querySelector(".wecom-msg-likes");
-          if (isLiked) {
-            btn.classList.remove("liked");
-            likedPosts.delete(targetId);
-            if (likeNumEl) {
-              const current = parseInt(likeNumEl.textContent.trim(), 10) || 1;
-              const next = Math.max(0, current - 1);
-              likeNumEl.textContent = String(next);
-              if (next === 0 && likesBadge) likesBadge.style.display = "none";
-            }
-            showWecomToast("已取消赞同", "info", 1500);
-          } else {
-            btn.classList.add("liked");
-            likedPosts.add(targetId);
-            if (likeNumEl) {
-              const current = parseInt(likeNumEl.textContent.trim(), 10) || 0;
-              likeNumEl.textContent = String(current + 1);
-              if (likesBadge) likesBadge.style.display = "";
-            } else {
-              const meta = msg?.querySelector(".wecom-msg-meta");
-              if (meta) {
-                const badge = document.createElement("span");
-                badge.className = "wecom-msg-likes";
-                badge.title = "赞同：1";
-                badge.innerHTML = `<span class="wecom-msg-like-icon">${ICONS.heart}</span><span class="wecom-msg-like-num">1</span>`;
-                meta.appendChild(badge);
-              }
-            }
-            showWecomToast("赞同成功", "success", 1500);
-          }
+          syncMsgLikeView(msg, btn, {
+            targetId,
+            nextLiked: !isLiked,
+            delta: isLiked ? -1 : 1,
+            likeLabel: commentId ? "赞" : "赞同",
+            likedLabel: commentId ? "已赞" : "已赞同"
+          });
+          showWecomToast(
+            commentId ? (isLiked ? "已取消点赞" : "点赞成功") : (isLiked ? "已取消赞同" : "赞同成功"),
+            isLiked ? "info" : "success",
+            1500
+          );
         } finally {
           activeLikingPosts.delete(targetId);
         }
@@ -46169,23 +46296,29 @@ ${replySectionGuide}
       }
       if (IS_JUEJIN) {
         const isOp = Number(msg?.dataset?.postNumber) === 1;
-        const targetId = isOp ? String(chatState.topicId || postId) : String(msg?.dataset?.postId || postId);
-        const itemType = isOp ? 4 : 5;
-        const isLiked = btn.classList.contains("liked");
+        const postModel = isOp ? chatState.postsByNumber?.get(1) : null;
+        const targetId = isOp ? String(postModel?.id || chatState.topicId || postId) : String(msg?.dataset?.postId || postId);
+        const isArticleOp = Boolean(isOp && (targetId.startsWith("art_") || chatState.slug === "post" || Number(chatState.topicData?.juejin_item_type) === 2));
+        const apiItemId = targetId.replace(/^art_/, "");
+        const itemType = isOp ? (isArticleOp ? 2 : 4) : 5;
+        if (activeLikingPosts.has(targetId)) return;
+        const isLiked = Boolean(btn?.classList?.contains?.("liked") || likedPosts.has(targetId));
         const endpoint = isLiked ? "/interact_api/v1/digg/cancel" : "/interact_api/v1/digg/save";
+        activeLikingPosts.add(targetId);
         try {
-          await juejinApi(endpoint, { item_id: targetId, item_type: itemType, client_type: 2608 });
-          if (isLiked) {
-            btn.classList.remove("liked");
-            likedPosts.delete(targetId);
-            showWecomToast("已取消点赞", "info", 1500);
-          } else {
-            btn.classList.add("liked");
-            likedPosts.add(targetId);
-            showWecomToast("点赞成功", "success", 1500);
-          }
+          await juejinApi(endpoint, { item_id: apiItemId, item_type: itemType, client_type: 2608 });
+          syncMsgLikeView(msg, btn, {
+            targetId,
+            nextLiked: !isLiked,
+            delta: isLiked ? -1 : 1,
+            likeLabel: "点赞",
+            likedLabel: "已赞"
+          });
+          showWecomToast(isLiked ? "已取消点赞" : "点赞成功", isLiked ? "info" : "success", 1500);
         } catch (err) {
           showWecomToast("点赞失败：" + (err.message || "网络异常"), "error", 2000);
+        } finally {
+          activeLikingPosts.delete(targetId);
         }
         return;
       }
@@ -47822,7 +47955,8 @@ ${replySectionGuide}
   function renderThreadNode(node, myName, state, depth = 0) {
     node._threadDepth = depth;
     const post = node;
-    const hasLiked = (post.actions_summary || []).some((a) => a.id === 2 && a.acted) ||
+    const hasLiked = Boolean(post.liked) ||
+      (post.actions_summary || []).some((a) => a.id === 2 && a.acted) ||
       post.current_user_reaction?.id === "heart" ||
       post.current_user_used_main_reaction ||
       Boolean(post.current_user_reaction);
@@ -47870,7 +48004,8 @@ ${replySectionGuide}
       const frag = [];
       let lastTime = 0;
       for (const post of posts) {
-        const hasLiked = (post.actions_summary || []).some((a) => a.id === 2 && a.acted) ||
+        const hasLiked = Boolean(post.liked) ||
+          (post.actions_summary || []).some((a) => a.id === 2 && a.acted) ||
           post.current_user_reaction?.id === "heart" ||
           post.current_user_used_main_reaction ||
           Boolean(post.current_user_reaction);
@@ -49994,9 +50129,25 @@ ${replySectionGuide}
     const timeStr = commTimeMs ? formatTime(commTimeMs) : (comm.timeStr ? String(comm.timeStr) : "");
     const timeAttr = commTimeMs ? ` data-time="${commTimeMs}"` : "";
     const floorNum = comm.floorNum || (idx + 1);
+    const commIdStr = comm.id != null ? String(comm.id) : "";
+    if (comm.liked && commIdStr) likedPosts.add(commIdStr);
+    const isCommLiked = Boolean(comm.liked || (commIdStr && likedPosts.has(commIdStr)));
     const likeHtml = comm.voteCount > 0
-      ? `<span class="wecom-msg-likes" title="赞同：${comm.voteCount}"><span class="wecom-msg-like-icon">${ICONS.heart || "♥"}</span><span class="wecom-msg-like-num">${comm.voteCount}</span></span>`
+      ? `<span class="wecom-msg-likes${isCommLiked ? " is-liked" : ""}" title="赞：${comm.voteCount}"><span class="wecom-msg-like-icon">${ICONS.heart || "♥"}</span><span class="wecom-msg-like-num">${comm.voteCount}</span></span>`
       : "";
+    const commentToolsMenuHtml = renderMsgToolsMenuHtml([[
+      msgToolItemHtml({ action: "copy", icon: ICONS.copy, label: "复制", title: "复制消息内容" }),
+      msgToolItemHtml({ action: "reply", icon: ICONS.reply, label: "回复", title: "回复" }),
+      msgToolItemHtml({
+        action: "like",
+        icon: ICONS.like,
+        label: isCommLiked ? "已赞" : "赞",
+        title: isCommLiked ? "取消点赞" : "点赞",
+        extraClass: isCommLiked ? "liked" : "",
+        extraAttrs: `aria-pressed="${isCommLiked}"`
+      })
+    ]]);
+    const commLikedAttr = isCommLiked ? ' data-liked="1"' : "";
     const replyInd = comm.replyTo
       ? `<span class="wecom-msg-reply-indicator">回复 <span class="wecom-msg-reply-indicator-user">@${escapeHtml(comm.replyTo)}</span></span>`
       : "";
@@ -50067,7 +50218,7 @@ ${replySectionGuide}
 
     if (!isReddit) {
       return `
-      <div class="wecom-msg wecom-msg-other${childClass}" data-comment-id="${escapeHtml(String(comm.id || ''))}" data-post-number="${floorNum}" data-floor="${floorNum}"${depthAttr} data-username="${authorName}">
+      <div class="wecom-msg wecom-msg-other${childClass}" data-comment-id="${escapeHtml(String(comm.id || ''))}" data-post-number="${floorNum}" data-floor="${floorNum}"${depthAttr} data-username="${authorName}"${commLikedAttr}>
         <span class="wecom-msg-avatar" style="background:${avatarBg}">${avatarHtml}</span>
         <div class="wecom-msg-content">
           <div class="wecom-msg-header">
@@ -50086,16 +50237,13 @@ ${replySectionGuide}
             <div class="wecom-msg-body">${contentHtml}</div>
             ${childrenHtml}
           </div>
-          ${renderMsgToolsMenuHtml([[
-            msgToolItemHtml({ action: "copy", icon: ICONS.copy, label: "复制", title: "复制消息内容" }),
-            msgToolItemHtml({ action: "reply", icon: ICONS.reply, label: "回复", title: "回复" })
-          ]])}
+          ${commentToolsMenuHtml}
         </div>
       </div>`;
     }
 
     return `
-      <div class="wecom-msg wecom-reddit-node shreddit-comment wecom-msg-other${childClass}" data-comment-id="${escapeHtml(String(comm.id || ''))}" data-post-number="${floorNum}" data-floor="${floorNum}"${depthAttr} data-username="${authorName}">
+      <div class="wecom-msg wecom-reddit-node shreddit-comment wecom-msg-other${childClass}" data-comment-id="${escapeHtml(String(comm.id || ''))}" data-post-number="${floorNum}" data-floor="${floorNum}"${depthAttr} data-username="${authorName}"${commLikedAttr}>
         <div class="wecom-reddit-row">
           <div class="wecom-reddit-gutter">
             <span class="wecom-msg-avatar wecom-reddit-avatar" style="background:${avatarBg}">${avatarHtml}</span>
@@ -50110,6 +50258,7 @@ ${replySectionGuide}
                 <span class="wecom-msg-time"${timeAttr}>${escapeHtml(timeStr)}</span>
                 <span class="wecom-reddit-dot">·</span>
                 <span class="wecom-msg-floor" data-floor="${floorNum}" title="${floorNum}楼">#${floorNum}</span>
+                ${likeHtml}
               </span>
               ${replyInd ? `<span class="wecom-reddit-reply-ind">${replyInd}</span>` : ""}
               <span class="wecom-reddit-collapsed-hint">(已折叠此讨论 - 点击展开)</span>
@@ -50118,10 +50267,7 @@ ${replySectionGuide}
             <div class="wecom-msg-bubble wecom-reddit-content">
               <div class="wecom-msg-body">${contentHtml}</div>
             </div>
-            ${renderMsgToolsMenuHtml([[
-              msgToolItemHtml({ action: "copy", icon: ICONS.copy, label: "复制", title: "复制消息内容" }),
-              msgToolItemHtml({ action: "reply", icon: ICONS.reply, label: "回复", title: "回复" })
-            ]])}
+            ${commentToolsMenuHtml}
           </div>
         </div>
         ${childrenHtml}
@@ -50471,6 +50617,7 @@ ${replySectionGuide}
         createdTime: parsedTime || 0,
         timeStr: parsedTime ? "" : String(rawCreated || ""),
         voteCount: c.vote_count || c.voteCount || c.like_count || 0,
+        liked: Boolean(c.liked || c.is_liked || c.voting === 1 || c.is_voting),
         replyTo: null,
         isChild: false,
         childCommentCount: childCount,
@@ -50498,6 +50645,7 @@ ${replySectionGuide}
             createdTime: parsedChildTime || 0,
             timeStr: parsedChildTime ? "" : String(rawChildCreated || ""),
             voteCount: cc.vote_count || cc.voteCount || cc.like_count || 0,
+            liked: Boolean(cc.liked || cc.is_liked || cc.voting === 1 || cc.is_voting),
             replyTo: replyToAuthor.name || null,
             isChild: true,
             children: []
@@ -50661,6 +50809,7 @@ ${replySectionGuide}
         createdTime: parsedChildTime || 0,
         timeStr: parsedChildTime ? "" : String(rawChildCreated || ""),
         voteCount: cc.vote_count || cc.voteCount || cc.like_count || 0,
+        liked: Boolean(cc.liked || cc.is_liked || cc.voting === 1 || cc.is_voting),
         replyTo: replyToAuthor.name || null,
         isChild: true,
         children: []
