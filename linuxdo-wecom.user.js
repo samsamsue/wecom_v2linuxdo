@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.87
+// @version      0.8.88
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -786,7 +786,7 @@
   ICONS.project = ICONS.proj;
   ICONS.watermark = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 18.5h14M8 16l4-10 4 10M9.4 12.5h5.2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 5.5l1 1 2-2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-  const FAVICON_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiBmaWxsPSJub25lIiB2ZXJzaW9uPSIxLjEiIHdpZHRoPSIxNjUiIGhlaWdodD0iMTY1IiB2aWV3Qm94PSIwIDAgMTY1IDE2NSI+PGRlZnM+PGNsaXBQYXRoIGlkPSJtYXN0ZXJfc3ZnMF8xOTMzXzM5MzMiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSIxNjUiIGhlaWdodD0iMTY1IiByeD0iMCIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNtYXN0ZXJfc3ZnMF8xOTMzXzM5MzMpIj48cGF0aCBkPSJNMTE5Ljc4OTE5LDEzNC43MjMyMUMxMDguNjEyMTgzLDE0MS40NTAwOSw5NS42NTQ4LDE0NSw4Mi4yNzgzMiwxNDVDNDQuNTY5MjQyLDE0NSwxNCwxMTcuMDE3NzkyLDE0LDgyLjVDMTQsNDcuOTgyMjAxLDQ0LjU2OTI0MiwyMCw4Mi4yNzgzMiwyMEMxMTkuOTg3NCwyMCwxNTAuNTU2NjQsNDcuOTgyMjAxLDE1MC41NTY2NCw4Mi41QzE1MC41NTY2NCw5My42MDM3NjcsMTQ3LjI4Mjk2LDEwNC42MTA5MDksMTQxLjEzMzg5LDExNC4xODIyOTdMMTUxLDE0NUwxMTkuNzg5MTksMTM0LjcyMzIxWk0xMzEuMDQ4NTUsODIuNUMxMzEuMDQ4NTUsMTA3LjA4NDYxOCwxMDkuMjEzMzcxLDEyNy4wMTQzOSw4Mi4yNzgzMiwxMjcuMDE0MzlDNTUuMzQzMjY2LDEyNy4wMTQzOSwzMy41MDgwOTEsMTA3LjA4NDYxOCwzMy41MDgwOTEsODIuNUMzMy41MDgwOTEsNTcuOTE1Mzc5LDU1LjM0MzI2NiwzNy45ODU2MTEsODIuMjc4MzIsMzcuOTg1NjExQzEwOS4yMTMzNzEsMzcuOTg1NjExLDEzMS4wNDg1NSw1Ny45MTUzNzksMTMxLjA0ODU1LDgyLjVaIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGZpbGw9IiMwMDZCRkYiIGZpbGwtb3BhY2l0eT0iMSIvPjwvZz48L3N2Zz4=";
+  const FAVICON_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIiBmaWxsPSJub25lIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9IndlY29tRmF2R3JhZCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMDhDRkYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMEJFRkYiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBkPSJNNDAsMC41IEEzOS41LDM5LjUgMCAxLDAgNjEuNTAsNzMuMTQgTDc3LjIsNzUuNCBMNzMuNzYsNjAuNTAgQTM5LjUsMzkuNSAwIDAsMCA0MCwwLjUgWiIgZmlsbD0idXJsKCN3ZWNvbUZhdkdyYWQpIi8+PGNpcmNsZSBjeD0iMTguMiIgY3k9IjMyLjgiIHI9IjYuNCIgZmlsbD0iI0ZGRkZGRiIvPjxjaXJjbGUgY3g9IjM3LjgiIGN5PSIzMi44IiByPSI2LjQiIGZpbGw9IiNGRkZGRkYiLz48L3N2Zz4=";
 
 
   /* ============================== 工具函数 ============================== */
@@ -25807,7 +25807,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.87";
+  const SCRIPT_VERSION = "0.8.88";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";

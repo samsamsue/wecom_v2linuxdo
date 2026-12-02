@@ -16591,3 +16591,13 @@ test("Test 212: hiding chat avatars also hides Linux.do boost avatars and balanc
     "must balance horizontal padding of .wecom-boost-item when boost avatars are hidden"
   );
 });
+
+test("Test 213: FAVICON_URI uses the blue gradient speech-bubble SVG icon with two white eye dots", () => {
+  const faviconMatch = scriptContent.match(/const FAVICON_URI = "data:image\/svg\+xml;base64,([^"]+)";/);
+  assert.ok(faviconMatch, "FAVICON_URI must be a valid base64 SVG data URI");
+  const svg = Buffer.from(faviconMatch[1], "base64").toString("utf8");
+  assert.ok(svg.includes("#008CFF") && svg.includes("#00BEFF"), "must include blue vertical linear gradient stops");
+  assert.ok(svg.includes('id="wecomFavGrad"'), "must define gradient fill for speech-bubble silhouette");
+  const eyeCircles = svg.match(/<circle\b[^>]*fill="#FFFFFF"[^>]*>/g) || [];
+  assert.strictEqual(eyeCircles.length, 2, "must include two white circular eye dots");
+});
