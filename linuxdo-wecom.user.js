@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.77
+// @version      0.8.78
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -5968,7 +5968,7 @@
     }
     html:not(.wecom-thread-style-reddit) .wecom-reply-children:hover:not(:has(.wecom-reply-children:hover)),
     html:not(.wecom-thread-style-reddit) .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)) {
-      --wc-branch-color: #8DB6F5;
+      --wc-branch-color: var(--wc-accent, #267EF0);
       border-left-color: transparent !important;
     }
     html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node,
@@ -6029,12 +6029,6 @@
     html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children > .wecom-msg:not(:last-child)::after {
       left: -10px;
       top: 2px;
-    }
-    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:hover:not(:has(.wecom-reply-children:hover))::before,
-    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg:hover:not(:has(.wecom-reply-children:hover))::before,
-    html:not(.wecom-thread-style-reddit) .wecom-reply-children:not(.has-no-children) > .wecom-zhihu-child-more-entry:hover::before {
-      border-left-color: var(--wc-accent, #267EF0);
-      border-bottom-color: var(--wc-accent, #267EF0);
     }
     /* Reddit 树状楼层风格与交互折叠 */
     .wecom-thread-collapse-btn {
@@ -16914,7 +16908,7 @@
     html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)),
     html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-reply-children:hover:not(:has(.wecom-reply-children:hover)),
     html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)) {
-      --wc-branch-color: #4672B8;
+      --wc-branch-color: var(--wc-accent, #4096ff);
       border-left-color: transparent !important;
     }
     html.${ROOT_CLASS}.wecom-dark .wecom-reply-children .wecom-msg-name {
@@ -25786,7 +25780,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.77";
+  const SCRIPT_VERSION = "0.8.78";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";

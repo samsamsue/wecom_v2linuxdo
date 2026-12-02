@@ -16201,11 +16201,12 @@ test("Test 206: Embedded bubble thread replies draw crisp opaque 1px curved tree
     "bubble-embedded vertical trunk line must start below straight ::before segment and terminate cleanly at bottom: 0 before last child"
   );
 
-  // 2. Opaque dark mode and hover isolation support
+  // 2. Opaque dark mode and uniform non-bubbling hover isolation support (no two-tone trunk stub)
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children,") &&
     userContent.includes("--wc-branch-color: #3E434C;") &&
-    userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:hover:not(:has(.wecom-reply-children:hover))::before,"),
-    "bubble-embedded branch connectors must support opaque dark mode and non-bubbling hover highlighting"
+    userContent.includes("--wc-branch-color: var(--wc-accent, #267EF0);") &&
+    !userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:hover"),
+    "bubble-embedded branch connectors must support opaque dark mode and uniform group hover highlighting without a dark trunk stub"
   );
 });
