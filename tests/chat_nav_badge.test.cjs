@@ -16601,3 +16601,29 @@ test("Test 213: FAVICON_URI uses the blue gradient speech-bubble SVG icon with t
   const eyeCircles = svg.match(/<circle\b[^>]*fill="#FFFFFF"[^>]*>/g) || [];
   assert.strictEqual(eyeCircles.length, 2, "must include two white circular eye dots");
 });
+
+test("Test 214: taskbar favicon provides multi-size ICO and PNG with accurate MIME types instead of mislabeled SVG", () => {
+  const pngMatch = scriptContent.match(/const FAVICON_PNG_URI = "data:image\/png;base64,([^"]+)";/);
+  assert.ok(pngMatch, "FAVICON_PNG_URI must be defined as base64 PNG data URI");
+  const pngBuf = Buffer.from(pngMatch[1], "base64");
+  assert.strictEqual(pngBuf.subarray(0, 4).toString("hex"), "89504e47", "FAVICON_PNG_URI must start with PNG magic bytes");
+  assert.strictEqual(pngBuf.readUInt32BE(16), 32, "PNG width must be 32px");
+  assert.strictEqual(pngBuf.readUInt32BE(20), 32, "PNG height must be 32px");
+
+  const icoMatch = scriptContent.match(/const FAVICON_ICO_URI = "data:image\/x-icon;base64,([^"]+)";/);
+  assert.ok(icoMatch, "FAVICON_ICO_URI must be defined as base64 ICO data URI");
+  const icoBuf = Buffer.from(icoMatch[1], "base64");
+  assert.strictEqual(icoBuf.readUInt16LE(0), 0, "ICO reserved header must be 0");
+  assert.strictEqual(icoBuf.readUInt16LE(2), 1, "ICO type must be 1 (icon)");
+  assert.strictEqual(icoBuf.readUInt16LE(4), 4, "ICO must embed 4 resolution frames (16/24/32/48)");
+  const icoSizes = [0, 1, 2, 3].map((i) => icoBuf[6 + i * 16]);
+  assert.deepStrictEqual(icoSizes, [16, 24, 32, 48], "ICO directory entries must cover 16, 24, 32, and 48px taskbar/tab sizes");
+
+  const makeFaviconBody = scriptContent.slice(
+    scriptContent.indexOf("function makeFavicon()"),
+    scriptContent.indexOf("if (!faviconObserver)")
+  );
+  assert.ok(makeFaviconBody.includes('type: "image/svg+xml"'), "SVG favicon link must use image/svg+xml MIME type");
+  assert.ok(makeFaviconBody.includes('type: "image/png"'), "PNG favicon link must use image/png MIME type");
+  assert.ok(makeFaviconBody.includes('href: FAVICON_ICO_URI'), "shortcut icon must reference multi-resolution ICO URI");
+});

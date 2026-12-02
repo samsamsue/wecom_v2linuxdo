@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.88
+// @version      0.8.89
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -786,7 +786,9 @@
   ICONS.project = ICONS.proj;
   ICONS.watermark = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 18.5h14M8 16l4-10 4 10M9.4 12.5h5.2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 5.5l1 1 2-2" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-  const FAVICON_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIiBmaWxsPSJub25lIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9IndlY29tRmF2R3JhZCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMDhDRkYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMEJFRkYiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBkPSJNNDAsMC41IEEzOS41LDM5LjUgMCAxLDAgNjEuNTAsNzMuMTQgTDc3LjIsNzUuNCBMNzMuNzYsNjAuNTAgQTM5LjUsMzkuNSAwIDAsMCA0MCwwLjUgWiIgZmlsbD0idXJsKCN3ZWNvbUZhdkdyYWQpIi8+PGNpcmNsZSBjeD0iMTguMiIgY3k9IjMyLjgiIHI9IjYuNCIgZmlsbD0iI0ZGRkZGRiIvPjxjaXJjbGUgY3g9IjM3LjgiIGN5PSIzMi44IiByPSI2LjQiIGZpbGw9IiNGRkZGRkYiLz48L3N2Zz4=";
+  const FAVICON_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIiBmaWxsPSJub25lIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9IndlY29tRmF2R3JhZCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwMDhDRkYiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMwMEJFRkYiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBkPSJNMzguOCw0LjggQTM0LDM0IDAgMSwwIDU3LjgxLDY2Ljk5IEw3Mi40LDcwLjYgTDcwLjEwLDUyLjA4IEEzNCwzNCAwIDAsMCAzOC44LDQuOCBaIiBmaWxsPSJ1cmwoI3dlY29tRmF2R3JhZCkiLz48Y2lyY2xlIGN4PSIxOS42IiBjeT0iMzMuNiIgcj0iNi4xIiBmaWxsPSIjRkZGRkZGIi8+PGNpcmNsZSBjeD0iMzguMCIgY3k9IjMzLjYiIHI9IjYuMSIgZmlsbD0iI0ZGRkZGRiIvPjwvc3ZnPg==";
+  const FAVICON_PNG_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADvklEQVR42u3XS6hWVRQH8N86+3z3u9fuNR+QNgl6ObCEqEGTMgkjqFtB5KBQJ9VMKQ2KomENCkRBB0E5USkaWpeCiITGzZIiGwThpAelqKn3O+fsBudc+27dZzmJ2rA457DXWeu//2uvtfbmvz5iWdoH8kuySdkG2RqhlFXCL8IpYcrz8cbVB3AwT2k8ZFSoUKNB7iwUSChxSVb4yO6Y/OcADuU9wj6lcBFUQy7/PGYglcZQybIX7Ir9fw/AwXzEhB3OaTSykJbEV0ZWK4QJhXOO2h07lwfgUD5q3HbnDIRSCHmZgc2yrDKh57xjdsWOuVSLOWlfZbsLBpKeQlwhfanS6oek54KBVbY7lPcsjYHDOatUshTdfJ7vxyDnJQQl1EqlpyMWZuCt/Ileaz8lkYMcpDR7hSmRixZYkYiFGQmEXmd/QQB9Ww00CqkeMD7KSI968IeTKKir1vHKUZqqBblgSJJkWqNv6/wA3smvuEYETSo4sJlvt/H1EzyziVxTlu3zkZv58nFObePIVsZ7RCzCRGisEA7nl+cGkEyWDbkSz27kudtYP8ZNE7x9D3deTz3NDat5/342rmLdGDtu4dW7WmApdZtjLim6TCpMzg0gbNAgFFvWM91wqeZi3U7ffR15wO1rGUtcrrnctHqb17WVsIkFGSjUnZ95GLg259bQ8dOMFIym1lmV+ewHYgVf/MxPl+kn+kWrd/x0Z2zhfdDu2mTVMIByCEBZZ2KU977j+hXsvJHzFa+f5JszlKP8eInJE7x2B+tG+fA0+75q/6uX0l2KIZ+z1N/NbdWbaTHT6HUVviFG2pyPaENxpTgNOr1YtBpkhdCoPBW9vzJQOKu0dqbdpDHqTCSKaN9Fl/v9FmaDVHZzS+kRJSpn5t4DhVP6SBrR0Vm0BWfmfWbVDZoutnUMsRELSNLod37myYIpIx3W4k8Gi3mec83PJ2QjCB/M3wuO50bdZevVHVlGT3h0dj+Y7aj2qXGFUC+r+y0uMcTEIt3w45wNVF3mxlXkoDYuOW+Tx+Lk/OeBgb3WKIXqKrOQtV1108IHkkdjv7OOWa0nDMTQplzeoSQLzRz/LwIAHo4dLjhqrZ7UHShikTSbLbUkjCq6E1XddYJG4dbFAcCDsdN5e40IE1K3qkqh7lb1h7Tf9ZWwrZS6mve91H1P6OsrFG5Y/r3gRJ7CQ1YIg6781kP3gtSV4x5+6+4F9w3dC07kLWpP6rnXtL4H4ua/dzP6PL+oNtm17tWdy4HCr7JTkimb403/j3/T+B2i9C7a8vO2MQAAAABJRU5ErkJggg==";
+  const FAVICON_ICO_URI = "data:image/x-icon;base64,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";
 
 
   /* ============================== 工具函数 ============================== */
@@ -18515,22 +18517,40 @@
   let faviconObserver = null;
   let faviconApplying = false;
 
+  function applyIconAttributes(icon, { type, sizes, href }) {
+    if (icon.getAttribute("href") !== href) icon.setAttribute("href", href);
+    if (icon.rel === "mask-icon") return;
+    if (type && icon.getAttribute("type") !== type) icon.setAttribute("type", type);
+    if (sizes && icon.getAttribute("sizes") !== sizes) icon.setAttribute("sizes", sizes);
+  }
+
   function makeFavicon() {
     const head = document.head;
     if (!head || faviconApplying) return;
     faviconApplying = true;
     try {
-      const href = FAVICON_URI;
-      // 覆盖所有常见 icon 链（含 shortcut / apple-touch），避免未选中标签仍用站点原图
+      // 覆盖所有常见 icon 链（含 shortcut / apple-touch），按格式精准匹配 MIME 与多尺寸，避免 Windows 任务栏缩放产生黑边
       const icons = head.querySelectorAll(
         "link[rel='icon'], link[rel='shortcut icon'], link[rel~='icon'], link[rel='apple-touch-icon'], link[rel='apple-touch-icon-precomposed'], link[rel='mask-icon']"
       );
       for (const icon of icons) {
         if (icon.id && icon.id !== FAVICON_ID) icon.removeAttribute("id");
-        if (icon.getAttribute("href") !== href) icon.setAttribute("href", href);
-        if (icon.rel === "mask-icon") continue;
-        if (icon.getAttribute("type") !== "image/x-icon") icon.setAttribute("type", "image/x-icon");
-        if (!icon.getAttribute("sizes")) icon.setAttribute("sizes", "any");
+        if (icon.dataset.wecomPng === "1") {
+          applyIconAttributes(icon, { type: "image/png", sizes: "32x32", href: FAVICON_PNG_URI });
+          continue;
+        }
+        const rel = String(icon.rel || "").toLowerCase().trim();
+        if (rel === "shortcut icon" || icon.dataset.wecomShortcut === "1") {
+          applyIconAttributes(icon, {
+            type: "image/x-icon",
+            sizes: "16x16 24x24 32x32 48x48",
+            href: FAVICON_ICO_URI,
+          });
+        } else if (rel === "apple-touch-icon" || rel === "apple-touch-icon-precomposed") {
+          applyIconAttributes(icon, { type: "image/png", sizes: "32x32", href: FAVICON_PNG_URI });
+        } else {
+          applyIconAttributes(icon, { type: "image/svg+xml", sizes: "any", href: FAVICON_URI });
+        }
       }
 
       let link = document.getElementById(FAVICON_ID);
@@ -18538,25 +18558,41 @@
         link = document.createElement("link");
         link.id = FAVICON_ID;
         link.rel = "icon";
-        link.type = "image/x-icon";
-        link.sizes = "any";
-        link.setAttribute("href", href);
+        applyIconAttributes(link, { type: "image/svg+xml", sizes: "any", href: FAVICON_URI });
         head.appendChild(link);
-      } else if (link.getAttribute("href") !== href) {
-        link.setAttribute("href", href);
+      } else {
+        applyIconAttributes(link, { type: "image/svg+xml", sizes: "any", href: FAVICON_URI });
       }
 
-      // 再补一条 shortcut icon，部分浏览器未聚焦标签时优先读它
+      let pngLink = head.querySelector("link[data-wecom-png='1']");
+      if (!pngLink) {
+        pngLink = document.createElement("link");
+        pngLink.rel = "icon";
+        pngLink.dataset.wecomPng = "1";
+        applyIconAttributes(pngLink, { type: "image/png", sizes: "32x32", href: FAVICON_PNG_URI });
+        head.appendChild(pngLink);
+      } else {
+        applyIconAttributes(pngLink, { type: "image/png", sizes: "32x32", href: FAVICON_PNG_URI });
+      }
+
+      // 补齐真实多尺寸 ICO shortcut icon（16/24/32/48px），供浏览器窗口与任务栏直接取用原生像素帧
       let shortcut = head.querySelector("link[data-wecom-shortcut='1']");
       if (!shortcut) {
         shortcut = document.createElement("link");
         shortcut.rel = "shortcut icon";
-        shortcut.type = "image/x-icon";
         shortcut.dataset.wecomShortcut = "1";
-        shortcut.setAttribute("href", href);
+        applyIconAttributes(shortcut, {
+          type: "image/x-icon",
+          sizes: "16x16 24x24 32x32 48x48",
+          href: FAVICON_ICO_URI,
+        });
         head.insertBefore(shortcut, head.firstChild);
-      } else if (shortcut.getAttribute("href") !== href) {
-        shortcut.setAttribute("href", href);
+      } else {
+        applyIconAttributes(shortcut, {
+          type: "image/x-icon",
+          sizes: "16x16 24x24 32x32 48x48",
+          href: FAVICON_ICO_URI,
+        });
       }
 
       if (!faviconObserver) {
@@ -25807,7 +25843,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.88";
+  const SCRIPT_VERSION = "0.8.89";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
