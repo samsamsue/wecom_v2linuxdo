@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.102
+// @version      0.8.103
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25849,7 +25849,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.102";
+  const SCRIPT_VERSION = "0.8.103";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -29109,7 +29109,7 @@ ${replySectionGuide}
     };
   }
 
-  async function hydrateJuejinCommentReplies(comments, signal) {
+  async function hydrateJuejinCommentReplies(comments, signal, itemType = 4) {
     if (!Array.isArray(comments) || !comments.length) return;
     const targets = comments.filter((c) => {
       const cid = c?.comment_info?.comment_id;
@@ -29123,7 +29123,7 @@ ${replySectionGuide}
         const inline = Array.isArray(c.reply_infos) ? c.reply_infos : [];
         try {
           const resp = await juejinApi("/interact_api/v1/reply/list", {
-            item_type: 4,
+            item_type: Number(itemType) || 4,
             comment_id: String(c.comment_info.comment_id),
             cursor: "0",
             limit: 50,
@@ -29211,16 +29211,231 @@ ${replySectionGuide}
     };
   }
 
-  async function fetchJuejinPinData(pinId, signal) {
-    const detailResp = await juejinApi("/content_api/v1/short_msg/detail", { msg_id: String(pinId) }, { signal });
-    const pin = detailResp.data;
-    if (!pin || !pin.msg_Info) throw new Error("沸点不存在或已被删除");
+  function resolveJuejinTopicMeta(topicId) {
+    const raw = String(topicId || "").trim();
+    if (raw.startsWith("art_")) {
+      return { kind: "article", rawId: raw.slice(4), itemType: 2 };
+    }
+    if (raw.startsWith("auto_")) {
+      return { kind: "auto", rawId: raw.slice(5), itemType: 4 };
+    }
+    if (raw === "juejin_notification_entry" || raw.startsWith("notif_")) {
+      return { kind: "notif", rawId: raw, itemType: 0 };
+    }
+    if (typeof chatState !== "undefined" && String(chatState.topicId || "") === raw && chatState.slug === "post") {
+      return { kind: "article", rawId: raw, itemType: 2 };
+    }
+    return { kind: "pin", rawId: raw, itemType: 4 };
+  }
+
+  function renderJuejinArticleHtml(art) {
+    const coverHtml = art?.cover_image
+      ? `<p><img src="${escapeHtml(art.cover_image)}" alt="" loading="lazy"></p>`
+      : "";
+    if (art?.content && String(art.content).trim()) {
+      return `${coverHtml}${String(art.content)}`;
+    }
+    const md = String(art?.mark_content || art?.brief_content || "").trim();
+    if (!md) return `${coverHtml}<p>（正文暂无预览）</p>`;
+    const blocks = md
+      .replace(/\r\n/g, "\n")
+      .split(/\n{2,}/)
+      .slice(0, 60)
+      .map((para) => {
+        const trimmed = para.trim();
+        if (!trimmed) return "";
+        const hm = trimmed.match(/^(#{1,6})\s+(.+)$/);
+        if (hm) {
+          const level = hm[1].length;
+          return `<h${level}>${escapeHtml(hm[2])}</h${level}>`;
+        }
+        return `<p>${escapeHtml(trimmed).replace(/\n/g, "<br>")}</p>`;
+      })
+      .filter(Boolean)
+      .join("");
+    return `${coverHtml}${blocks}`;
+  }
+
+  function buildJuejinNotificationCardData(topicId, matched, errMsg = "") {
+    const m = matched || {};
+    const username = m.last_poster_username || m.v2ex_author || "掘金通知";
+    const avatar = m.v2ex_avatar || "";
+    const openUrl = m.open_url || "https://juejin.cn/notification";
+    const title = m.title || "互动通知详情";
+    const detail = m.notification_text || "收到一条新的互动通知";
+    const noteHtml = errMsg
+      ? `<p style="font-size:12px;color:var(--wc-text-3, #86909c);margin-top:6px;">提示：原内容当前不可直接拉取（${escapeHtml(errMsg)}）</p>`
+      : "";
+    const cooked = `<div class="wecom-msg-body"><p><strong>${escapeHtml(title)}</strong></p><p>${escapeHtml(detail)}</p>${noteHtml}<p style="margin-top:8px;"><a href="${escapeHtml(openUrl)}" target="_blank" rel="noopener noreferrer">前往原站查看 ↗</a></p></div>`;
+    const postId = `notif_card_${topicId}`;
+    return {
+      id: String(topicId),
+      title,
+      slug: "notif",
+      posts_count: 1,
+      reply_count: 0,
+      juejin_has_more: false,
+      post_stream: {
+        stream: [postId],
+        posts: [{
+          id: postId,
+          post_number: 1,
+          username,
+          name: username,
+          avatar_template: avatar,
+          cooked,
+          created_at: m.created_at || new Date().toISOString(),
+          like_count: 0,
+          liked: false,
+          user_id: m.author_info?.user_id || m.user_id || "",
+          is_op: true
+        }]
+      }
+    };
+  }
+
+  async function fetchJuejinArticleData(articleId, signal) {
+    const cleanId = String(articleId || "").replace(/^art_/, "");
+    const detailResp = await juejinApi("/content_api/v1/article/detail", {
+      article_id: cleanId,
+      client_type: 2608
+    }, { signal });
+    const data = detailResp?.data;
+    const art = data?.article_info;
+    if (!art) throw new Error("文章不存在或已被删除");
+    const author = data?.author_user_info || {};
+
+    let cookedHtml = "";
+    if (art.content && String(art.content).trim()) {
+      cookedHtml = renderJuejinArticleHtml(art);
+    } else {
+      try {
+        const htmlResp = await fetch(`https://juejin.cn/post/${encodeURIComponent(cleanId)}`, {
+          credentials: "same-origin",
+          signal
+        });
+        if (htmlResp.ok) {
+          const htmlText = await htmlResp.text();
+          const doc = new DOMParser().parseFromString(htmlText, "text/html");
+          const contentEl = doc.querySelector(".markdown-body, .article-content, article");
+          if (contentEl && contentEl.innerHTML.trim()) {
+            const cover = art.cover_image ? `<p><img src="${escapeHtml(art.cover_image)}" alt="" loading="lazy"></p>` : "";
+            cookedHtml = `${cover}${contentEl.innerHTML}`;
+          }
+        }
+      } catch (_) {}
+      if (!cookedHtml) {
+        cookedHtml = renderJuejinArticleHtml(art);
+      }
+    }
+
     let comments = [];
     let commentCursor = "0";
     let commentHasMore = false;
     try {
       const commentResp = await juejinApi("/interact_api/v1/comment/list", {
-        item_id: String(pinId),
+        item_id: cleanId,
+        item_type: 2,
+        cursor: "0",
+        limit: 50,
+        client_type: 2608
+      }, { signal });
+      comments = commentResp.data || [];
+      commentCursor = commentResp.cursor || "0";
+      commentHasMore = Boolean(commentResp.has_more);
+      await hydrateJuejinCommentReplies(comments, signal, 2);
+    } catch (e) {
+      console.warn("[juejin-wecom] fetch article comments failed", e);
+    }
+
+    const opPost = {
+      id: `art_${cleanId}`,
+      post_number: 1,
+      username: author.user_name || "掘友",
+      name: author.user_name || "掘友",
+      avatar_template: author.avatar_large || "",
+      cooked: `<div class="wecom-msg-body">${cookedHtml}</div>`,
+      created_at: new Date(Number(art.ctime || Date.now() / 1000) * 1000).toISOString(),
+      like_count: Number(art.digg_count) || 0,
+      liked: Boolean(data?.user_interact?.is_digg),
+      user_id: author.user_id,
+      is_op: true
+    };
+    const commentPosts = flattenJuejinCommentsAndReplies(comments, 2);
+    const allPosts = [opPost, ...commentPosts];
+    const stream = [`art_${cleanId}`, ...commentPosts.map((p) => String(p.id))];
+    const totalReplyCount = Math.max(Number(art.comment_count || 0), Math.max(0, allPosts.length - 1));
+    return {
+      id: `art_${cleanId}`,
+      title: art.title || "掘金文章",
+      slug: "post",
+      juejin_item_type: 2,
+      posts_count: allPosts.length,
+      reply_count: totalReplyCount,
+      juejin_cursor: commentCursor,
+      juejin_has_more: commentHasMore,
+      post_stream: { stream, posts: allPosts }
+    };
+  }
+
+  async function fetchJuejinPinData(pinId, signal) {
+    const matched = typeof listState !== "undefined" && Array.isArray(listState.topics)
+      ? listState.topics.find((t) => String(t?.id || "") === String(pinId))
+      : null;
+    const meta = resolveJuejinTopicMeta(pinId);
+    if (meta.kind === "notif") {
+      return buildJuejinNotificationCardData(pinId, matched);
+    }
+    if (meta.kind === "article") {
+      try {
+        return await fetchJuejinArticleData(meta.rawId, signal);
+      } catch (err) {
+        if (err?.name === "AbortError") throw err;
+        if (matched) return buildJuejinNotificationCardData(pinId, matched, err?.message || "");
+        throw err;
+      }
+    }
+
+    let detailResp = null;
+    try {
+      detailResp = await juejinApi("/content_api/v1/short_msg/detail", { msg_id: String(meta.rawId) }, { signal });
+    } catch (pinErr) {
+      if (pinErr?.name === "AbortError") throw pinErr;
+      if (meta.kind === "auto") {
+        try {
+          return await fetchJuejinArticleData(meta.rawId, signal);
+        } catch (artErr) {
+          if (artErr?.name === "AbortError") throw artErr;
+          if (matched) return buildJuejinNotificationCardData(pinId, matched, artErr?.message || pinErr?.message || "");
+        }
+      }
+      if (matched && (matched.notification_text || matched.node_name === "通知")) {
+        return buildJuejinNotificationCardData(pinId, matched, pinErr?.message || "");
+      }
+      throw pinErr;
+    }
+
+    const pin = detailResp?.data;
+    if (!pin || !pin.msg_Info) {
+      if (meta.kind === "auto") {
+        try {
+          return await fetchJuejinArticleData(meta.rawId, signal);
+        } catch (artErr) {
+          if (artErr?.name === "AbortError") throw artErr;
+        }
+      }
+      if (matched && (matched.notification_text || matched.node_name === "通知")) {
+        return buildJuejinNotificationCardData(pinId, matched, "原内容可能已删除或为评论通知");
+      }
+      throw new Error("沸点不存在或已被删除");
+    }
+    const resolvedPinId = String(meta.rawId);
+    let comments = [];
+    let commentCursor = "0";
+    let commentHasMore = false;
+    try {
+      const commentResp = await juejinApi("/interact_api/v1/comment/list", {
+        item_id: resolvedPinId,
         item_type: 4,
         cursor: "0",
         limit: 50,
@@ -29229,19 +29444,20 @@ ${replySectionGuide}
       comments = commentResp.data || [];
       commentCursor = commentResp.cursor || "0";
       commentHasMore = Boolean(commentResp.has_more);
-      await hydrateJuejinCommentReplies(comments, signal);
+      await hydrateJuejinCommentReplies(comments, signal, 4);
     } catch (e) {
       console.warn("[juejin-wecom] fetch comments failed", e);
     }
     const opPost = mapJuejinPinToPost(pin);
     const commentPosts = flattenJuejinCommentsAndReplies(comments, 2);
     const allPosts = [opPost, ...commentPosts];
-    const stream = [String(pinId), ...commentPosts.map((p) => String(p.id))];
+    const stream = [resolvedPinId, ...commentPosts.map((p) => String(p.id))];
     const totalReplyCount = Math.max(Number(pin?.msg_Info?.comment_count || 0), Math.max(0, allPosts.length - 1));
     return {
       id: String(pinId),
       title: pin.author_user_info?.user_name ? `${pin.author_user_info.user_name} 的沸点` : "沸点详情",
       slug: "pin",
+      juejin_item_type: 4,
       posts_count: allPosts.length,
       reply_count: totalReplyCount,
       juejin_pin: pin,
@@ -29325,9 +29541,16 @@ ${replySectionGuide}
 
     const isPinTarget = Boolean(pinTargetId && !articleTargetId && notifType !== "system" && notifType !== "mention");
     const isArticleTarget = Boolean(articleTargetId);
+    const fallbackTargetId = (!pinTargetId && !articleTargetId && notifType !== "system" && !(notifType === "mention" && notifLabel === "关注"))
+      ? String(parentInfo.item_id || parentInfo.id || dstInfo.item_id || dstInfo.id || msg.item_id || msg.target_id || "")
+      : "";
     const itemType = isPinTarget ? 4 : (isArticleTarget ? 2 : (dstType || parentType || 0));
     const notifKey = msg.message_id || msg.id || `${idx}_${Date.now()}`;
-    const topicId = isPinTarget ? String(pinTargetId) : `notif_${notifKey}`;
+    const topicId = isPinTarget
+      ? String(pinTargetId)
+      : (isArticleTarget
+        ? `art_${articleTargetId}`
+        : (fallbackTargetId ? `auto_${fallbackTargetId}` : `notif_${notifKey}`));
 
     const ctime = Number(msg.ctime || msg.created_at || msg.create_time || msgObj.ctime || msgObj.create_time || dstInfo.ctime || Date.now() / 1000);
     const timeIso = new Date(ctime > 1e11 ? ctime : ctime * 1000).toISOString();
@@ -29652,13 +29875,21 @@ ${replySectionGuide}
 
   async function submitJuejinComment(pinId, content) {
     const text = String(content || "").trim();
+    const meta = typeof resolveJuejinTopicMeta === "function"
+      ? resolveJuejinTopicMeta(pinId)
+      : { kind: "pin", rawId: String(pinId || ""), itemType: 4 };
+    if (meta.kind === "notif") {
+      throw new Error("当前通知条目暂不支持直接回复");
+    }
+    const targetItemId = String(meta.rawId || pinId);
+    const targetItemType = Number(meta.itemType) || 4;
     const replyPostNum = typeof composerBridgeState !== "undefined" ? Number(composerBridgeState.replyToPostNumber) || 0 : 0;
     const targetPost = replyPostNum > 1 && typeof chatState !== "undefined" ? chatState.postsByNumber?.get(replyPostNum) : null;
-    if (targetPost?.id && String(targetPost.id) !== String(pinId)) {
+    if (targetPost?.id && String(targetPost.id) !== String(pinId) && String(targetPost.id) !== targetItemId) {
       const parentCommentId = targetPost.juejin_comment_id ? String(targetPost.juejin_comment_id) : String(targetPost.id);
       const replyBody = {
-        item_id: String(pinId),
-        item_type: 4,
+        item_id: targetItemId,
+        item_type: targetItemType,
         comment_id: parentCommentId,
         reply_content: text,
         reply_pics: [],
@@ -29670,8 +29901,8 @@ ${replySectionGuide}
       return juejinApi("/interact_api/v1/reply/publish", replyBody);
     }
     const body = {
-      item_id: String(pinId),
-      item_type: 4,
+      item_id: targetItemId,
+      item_type: targetItemType,
       comment_content: text,
       comment_pics: [],
       client_type: 2608
@@ -37349,10 +37580,8 @@ ${replySectionGuide}
           const matched = listState.topics.find((t) => String(t.id) === String(topicId));
           const isNonPinNotif =
             topicId === "juejin_notification_entry" ||
-            String(topicId).startsWith("notif_") ||
-            matched?.item_type === 2 ||
-            (matched?.open_url && !String(matched.open_url).includes(`/pin/${topicId}`));
-          if (isNonPinNotif) {
+            String(topicId).startsWith("notif_");
+          if (isNonPinNotif && (topicId === "juejin_notification_entry" || (!matched?.notification_text && !matched?.title))) {
             window.open(matched?.open_url || "https://juejin.cn/notification", "_blank", "noopener,noreferrer");
             return;
           }
@@ -41796,7 +42025,16 @@ ${replySectionGuide}
       consumeClick(event);
       closeAllPlatformDropdowns();
       if (chatState.topicId) {
-        window.open(`https://juejin.cn/pin/${chatState.topicId}`, "_blank", "noopener,noreferrer");
+        const meta = resolveJuejinTopicMeta(chatState.topicId);
+        const matched = listState.topics?.find?.((t) => String(t?.id || "") === String(chatState.topicId));
+        if (meta.kind === "pin" && (!matched?.open_url || matched.open_url.includes(`/pin/${chatState.topicId}`))) {
+          window.open(`https://juejin.cn/pin/${chatState.topicId}`, "_blank", "noopener,noreferrer");
+        } else {
+          const url = meta.kind === "article"
+            ? `https://juejin.cn/post/${meta.rawId}`
+            : (matched?.open_url || (meta.kind === "notif" ? "https://juejin.cn/notification" : `https://juejin.cn/pin/${meta.rawId}`));
+          window.open(url, "_blank", "noopener,noreferrer");
+        }
       } else {
         showWecomToast("当前未打开任何沸点", "info");
       }
@@ -43069,14 +43307,20 @@ ${replySectionGuide}
       const matched = tidStr && typeof listState !== "undefined" && Array.isArray(listState.topics)
         ? listState.topics.find((t) => String(t?.id || "") === tidStr)
         : null;
-      if (tidStr === "juejin_notification_entry" || tidStr.startsWith("notif_") || matched?.item_type === 2) {
-        return matched?.open_url || "/notification";
+      if (tidStr.startsWith("art_")) {
+        return `/post/${tidStr.slice(4)}`;
+      }
+      if (tidStr === "juejin_notification_entry" || tidStr.startsWith("notif_") || tidStr.startsWith("auto_") || chatState.slug === "notif") {
+        if (matched?.open_url) return matched.open_url;
+        if (tidStr.startsWith("auto_") && chatState.slug === "post") return `/post/${tidStr.slice(5)}`;
+        if (tidStr.startsWith("auto_") && chatState.slug === "pin") return `/pin/${tidStr.slice(5)}`;
+        return "/notification";
       }
       if (tidStr && /^[0-9a-zA-Z_-]+$/.test(tidStr)) {
         if (matched?.open_url && !String(matched.open_url).includes(`/pin/${tidStr}`)) {
           return matched.open_url;
         }
-        return `/pin/${tidStr}`;
+        return chatState.slug === "post" ? `/post/${tidStr}` : `/pin/${tidStr}`;
       }
       const p = String(location.pathname || "/");
       if (/^\/t\//.test(p)) return "/pins";
@@ -48634,10 +48878,13 @@ ${replySectionGuide}
     }
     if (IS_JUEJIN) {
       const tidStr = String(topicId || "").trim();
-      if (!tidStr || tidStr === "juejin_notification_entry" || tidStr.startsWith("notif_")) return;
-      if (location.pathname !== `/pin/${tidStr}`) {
+      if (!tidStr || tidStr === "juejin_notification_entry" || tidStr.startsWith("notif_") || tidStr.startsWith("auto_") || chatState.slug === "notif") return;
+      const targetUrl = tidStr.startsWith("art_")
+        ? `/post/${tidStr.slice(4)}`
+        : (chatState.slug === "post" ? `/post/${tidStr}` : `/pin/${tidStr}`);
+      if (location.pathname !== targetUrl) {
         suppressHistoryApply = true;
-        try { history.replaceState(history.state, "", `/pin/${tidStr}`); } catch { /* ignore */ }
+        try { history.replaceState(history.state, "", targetUrl); } catch { /* ignore */ }
         finally { suppressHistoryApply = false; }
       }
       return;
@@ -51071,18 +51318,20 @@ ${replySectionGuide}
       return;
     }
     if (IS_JUEJIN) {
+      const meta = resolveJuejinTopicMeta(chatState.topicId);
+      if (meta.kind === "notif" || chatState.slug === "notif") return;
       const body = document.querySelector(".wecom-chat-body");
       chatState.loading = true;
       try {
         const commentRes = await juejinApi("/interact_api/v1/comment/list", {
-          item_id: String(chatState.topicId),
-          item_type: 4,
+          item_id: String(meta.rawId || chatState.topicId),
+          item_type: Number(chatState.slug === "post" ? 2 : meta.itemType) || 4,
           cursor: chatState.juejinCursor || "0",
           limit: 20,
           client_type: 2608
         });
         const comments = commentRes.data || [];
-        await hydrateJuejinCommentReplies(comments);
+        await hydrateJuejinCommentReplies(comments, null, Number(chatState.slug === "post" ? 2 : meta.itemType) || 4);
         const existingById = new Map();
         for (const ep of chatState.postsByNumber.values()) {
           if (ep?.id != null) existingById.set(String(ep.id), ep);
@@ -51757,6 +52006,8 @@ ${replySectionGuide}
     if (!IS_JUEJIN) return 0;
     const topicId = chatState.topicId;
     if (!topicId || chatState.loading) return 0;
+    const meta = resolveJuejinTopicMeta(topicId);
+    if (meta.kind === "notif" || chatState.slug === "notif") return 0;
     if (juejinTopicPollInFlight) return 0;
     if (document.visibilityState !== "visible") return 0;
     if (getViewMode() === "native" || otherThemeActive()) return 0;
@@ -51768,9 +52019,10 @@ ${replySectionGuide}
     juejinLastPollTime = Date.now();
 
     try {
+      const itemType = Number(chatState.slug === "post" ? 2 : meta.itemType) || 4;
       const commentResp = await juejinApi("/interact_api/v1/comment/list", {
-        item_id: String(topicId),
-        item_type: 4,
+        item_id: String(meta.rawId || topicId),
+        item_type: itemType,
         cursor: "0",
         limit: 50,
         client_type: 2608
@@ -51782,7 +52034,7 @@ ${replySectionGuide}
       const prevScrollTop = currentBody.scrollTop;
 
       const rawComments = commentResp?.data || [];
-      await hydrateJuejinCommentReplies(rawComments);
+      await hydrateJuejinCommentReplies(rawComments, null, itemType);
       const existingById = new Map();
       for (const ep of chatState.postsByNumber.values()) {
         if (ep?.id != null) existingById.set(String(ep.id), ep);

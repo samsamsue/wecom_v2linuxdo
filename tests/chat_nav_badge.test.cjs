@@ -17392,7 +17392,7 @@ test("mapJuejinMessageToTopic parses Juejin get_message fields accurately withou
   assert.strictEqual(pinReply.notification_text, "foolishmax: 说得太对了！");
   assert.strictEqual(pinReply.open_url, "https://juejin.cn/pin/7582000123");
 
-  // 2. Comment (message_type: 3) on an article (parent_info.type: 2) -> must NOT become a pin topicId
+  // 2. Comment (message_type: 3) on an article (parent_info.type: 2) -> routes to art_ in-app article loader
   const articleComment = ctx.mapJuejinMessageToTopic({
     message_id: "msg_1002",
     message_type: 3,
@@ -17401,11 +17401,11 @@ test("mapJuejinMessageToTopic parses Juejin get_message fields accurately withou
     dst_info: { item_id: "comment_888", detail: "好文收藏了", type: 5 },
     parent_info: { item_id: "74112233", name: "深入理解 V8", type: 2 }
   }, 1);
-  assert.strictEqual(articleComment.id, "notif_msg_1002", "article comment must use notif_ ID so short_msg/detail is never called");
+  assert.strictEqual(articleComment.id, "art_74112233", "article comment must resolve to art_ ID for in-app loading");
   assert.strictEqual(articleComment.item_type, 2);
   assert.strictEqual(articleComment.open_url, "https://juejin.cn/post/74112233");
 
-  // 3. Like (message_type: 1) on an article or unknown type -> must show 点赞 (not 回复!) and never call short_msg/detail unless type===4
+  // 3. Like (message_type: 1) on ambiguous item -> must show 点赞 (not 回复!) and use auto_ probe instead of jumping straight to external tab
   const likeNotif = ctx.mapJuejinMessageToTopic({
     message_id: "msg_1003",
     message_type: 1,
@@ -17415,6 +17415,101 @@ test("mapJuejinMessageToTopic parses Juejin get_message fields accurately withou
   }, 2);
   assert.strictEqual(likeNotif.notif_type, "thank");
   assert.strictEqual(likeNotif.notif_label, "点赞");
-  assert.strictEqual(likeNotif.id, "notif_msg_1003", "ambiguous dst_info without pin type/msg_id must not call short_msg/detail");
+  assert.strictEqual(likeNotif.id, "auto_556677", "ambiguous item should probe pin->article->notification card in-app");
   assert.strictEqual(likeNotif.title, "前端工程化笔记");
+});
+
+// Test 228: Juejin notifications & articles load directly inside WeCom chat panel instead of kicking out to a new browser tab
+test("Juejin notifications render article/pin details or notification card in-app instead of opening external tab on click", async () => {
+  const vm = require("node:vm");
+  const start = scriptContent.indexOf("  function resolveJuejinTopicMeta(");
+  const end = scriptContent.indexOf("  function mapJuejinMessageToTopic(", start);
+  const helperStart = scriptContent.indexOf("  function formatJuejinCookedContent(");
+  const helperEnd = scriptContent.indexOf("  async function fetchJuejinPinsList(", helperStart);
+  assert.ok(start > 0 && end > start && helperStart > 0 && helperEnd > helperStart, "must locate Juejin article and notification helpers");
+
+  const apiCalls = [];
+  const ctx = {
+    chatState: { topicId: "", slug: "" },
+    listState: {
+      topics: [
+        {
+          id: "auto_556677",
+          title: "你的动态",
+          last_poster_username: "foolishmax",
+          notification_text: "foolishmax: 评论了你的内容",
+          open_url: "https://juejin.cn/notification"
+        },
+        {
+          id: "notif_sys_1",
+          title: "系统通知",
+          last_poster_username: "掘金系统",
+          notification_text: "等级已提升",
+          open_url: "https://juejin.cn/notification"
+        }
+      ]
+    },
+    escapeHtml: (s) => String(s ?? ""),
+    juejinApi: async (path, body) => {
+      apiCalls.push({ path, body });
+      if (path === "/content_api/v1/short_msg/detail" && body.msg_id === "556677") {
+        throw new Error("内容为空");
+      }
+      if (path === "/content_api/v1/article/detail" && body.article_id === "74112233") {
+        return {
+          data: {
+            article_info: {
+              article_id: "74112233",
+              title: "深入理解 V8",
+              mark_content: "# 引擎原理\n\n第一段说明",
+              ctime: 1730000000,
+              digg_count: 10,
+              comment_count: 1
+            },
+            author_user_info: { user_name: "AuthorA", avatar_large: "", user_id: "u1" }
+          }
+        };
+      }
+      if (path === "/content_api/v1/article/detail" && body.article_id === "556677") {
+        throw new Error("内容为空");
+      }
+      if (path === "/interact_api/v1/comment/list" && body.item_id === "74112233") {
+        assert.strictEqual(body.item_type, 2, "article comments must request item_type: 2");
+        return { data: [], has_more: false, cursor: "0" };
+      }
+      return { data: null };
+    },
+    fetch: async () => ({ ok: false }),
+    DOMParser: class { parseFromString() { return { querySelector: () => null }; } },
+    flattenJuejinCommentsAndReplies: () => [],
+    hydrateJuejinCommentReplies: async () => {},
+    encodeURIComponent,
+    console: { warn: () => {} },
+    Date, String, Number, Boolean, Array, Error, Promise
+  };
+
+  const code = [
+    scriptContent.slice(helperStart, helperEnd),
+    scriptContent.slice(start, end)
+  ].join("\n");
+  vm.runInNewContext(`${code}\nthis.fetchJuejinPinData = fetchJuejinPinData;`, ctx);
+
+  // 1. Article target (art_74112233) loads full article & comments in-app
+  const artTopic = await ctx.fetchJuejinPinData("art_74112233");
+  assert.strictEqual(artTopic.id, "art_74112233");
+  assert.strictEqual(artTopic.slug, "post");
+  assert.strictEqual(artTopic.title, "深入理解 V8");
+  assert.ok(artTopic.post_stream.posts[0].cooked.includes("<h1>引擎原理</h1>"));
+
+  // 2. Ambiguous target (auto_556677) probes pin -> article -> falls back cleanly to in-app notification card without failing
+  const autoCard = await ctx.fetchJuejinPinData("auto_556677");
+  assert.strictEqual(autoCard.id, "auto_556677");
+  assert.strictEqual(autoCard.slug, "notif");
+  assert.ok(autoCard.post_stream.posts[0].cooked.includes("foolishmax: 评论了你的内容"));
+  assert.ok(autoCard.post_stream.posts[0].cooked.includes("前往原站查看 ↗"));
+
+  // 3. System/follow notification (notif_sys_1) renders in-app notification card cleanly
+  const notifCard = await ctx.fetchJuejinPinData("notif_sys_1");
+  assert.strictEqual(notifCard.slug, "notif");
+  assert.ok(notifCard.post_stream.posts[0].cooked.includes("等级已提升"));
 });
