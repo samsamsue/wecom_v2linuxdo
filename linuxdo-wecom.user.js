@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.95
+// @version      0.8.96
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -19080,6 +19080,10 @@
     try { return localStorage.getItem(NAV2_KEY) === "1"; } catch { return false; }
   }
 
+  function isGroupPanelOpen() {
+    return (IS_JUEJIN || IS_ZHIHU) ? Boolean(listNavOpen) : isNav2Open();
+  }
+
   function ensureSidebarCloseBtn() {
     if (!IS_LINUXDO) return;
     const attach = () => {
@@ -23951,7 +23955,7 @@ ${replySectionGuide}
     syncLinuxDoBtn?.addEventListener("click", () => openSyncTargetTab("https://linux.do/"));
     syncV2exBtn?.addEventListener("click", () => openSyncTargetTab("https://www.v2ex.com/"));
     syncJuejinBtn?.addEventListener("click", () => openSyncTargetTab("https://juejin.cn/pins"));
-    syncZhihuBtn?.addEventListener("click", () => openSyncTargetTab("https://www.zhihu.com/hot"));
+    syncZhihuBtn?.addEventListener("click", () => openSyncTargetTab("https://www.zhihu.com/"));
 
     if (!isAiConfigured() && navigator.clipboard?.readText) {
       navigator.clipboard.readText().then((clipText) => {
@@ -25847,7 +25851,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.95";
+  const SCRIPT_VERSION = "0.8.96";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -27484,7 +27488,7 @@ ${replySectionGuide}
     bindRailNavClicks(rail);
     bindRailGroupClick(rail);
 
-    setNav2Open(isNav2Open());
+    setNav2Open(isGroupPanelOpen());
     syncRail();
     return rail;
   }
@@ -27769,7 +27773,7 @@ ${replySectionGuide}
 
     const moreBtn = document.querySelector(".wecom-rail-more, [data-rail-key='group']");
     if (moreBtn) {
-      const open = isNav2Open();
+      const open = isGroupPanelOpen();
       moreBtn.classList.toggle("is-on", open);
       moreBtn.classList.toggle("active", open);
       moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
@@ -28138,7 +28142,7 @@ ${replySectionGuide}
     groupBtn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const willOpen = !isNav2Open();
+      const willOpen = !isGroupPanelOpen();
       setNav2Open(willOpen);
       if (willOpen && (!listState.topics || listState.topics.length === 0)) {
         const apiPath = listState.apiPath || listApiForPath(location.pathname, location.search);
@@ -41466,7 +41470,7 @@ ${replySectionGuide}
       } else if (target === "juejin" && !IS_JUEJIN) {
         navigateWithAiSync("https://juejin.cn/pins"); // window.location.href = "https://juejin.cn/pins"
       } else if (target === "zhihu" && !IS_ZHIHU) {
-        navigateWithAiSync("https://www.zhihu.com/hot"); // window.location.href = "https://www.zhihu.com/hot"
+        navigateWithAiSync("https://www.zhihu.com/"); // window.location.href = "https://www.zhihu.com/"
       }
       return true;
     }
@@ -52594,7 +52598,7 @@ ${replySectionGuide}
         closeZhihuCommentThread();
         return;
       }
-      if (isNav2Open()) {
+      if (isGroupPanelOpen()) {
         event.preventDefault();
         event.stopPropagation();
         setNav2Open(false);

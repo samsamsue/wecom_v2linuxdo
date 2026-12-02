@@ -16923,3 +16923,37 @@ test("Test 220: Juejin non-pin notification entries open original link without c
     "loadJuejinList must clear listState.loading before renderListRows so status bar does not stick on 正在加载更多…"
   );
 });
+
+test("Test 221: Switching to Zhihu defaults to '/' instead of '/hot' and group panel toggles open/closed cleanly", () => {
+  assert.ok(
+    scriptContent.includes('navigateWithAiSync("https://www.zhihu.com/");') &&
+    scriptContent.includes('openSyncTargetTab("https://www.zhihu.com/")') &&
+    !scriptContent.includes('navigateWithAiSync("https://www.zhihu.com/hot")'),
+    "switching to Zhihu must navigate to https://www.zhihu.com/ instead of defaulting to /hot"
+  );
+
+  const vm = require("node:vm");
+  const navStart = scriptContent.indexOf("  function isNav2Open()");
+  const navEnd = scriptContent.indexOf("  function ensureSidebarCloseBtn()", navStart);
+  assert.ok(navStart > 0 && navEnd > navStart, "must locate isNav2Open and isGroupPanelOpen");
+
+  let listNavOpen = false;
+  const ctx = {
+    IS_JUEJIN: false,
+    IS_ZHIHU: true,
+    NAV2_KEY: "k",
+    get listNavOpen() { return listNavOpen; },
+    localStorage: { getItem: () => "1" },
+  };
+  vm.runInNewContext(`${scriptContent.slice(navStart, navEnd)}\nthis.isNav2Open = isNav2Open;\nthis.isGroupPanelOpen = isGroupPanelOpen;`, ctx);
+
+  assert.strictEqual(ctx.isNav2Open(), false, "isNav2Open stays false on Zhihu so no 200px nav2 margin is added");
+  assert.strictEqual(ctx.isGroupPanelOpen(), false, "group panel starts closed");
+  listNavOpen = true;
+  assert.strictEqual(ctx.isGroupPanelOpen(), true, "isGroupPanelOpen reflects open listNavOpen state so clicking group again closes it");
+  assert.ok(
+    scriptContent.includes("const willOpen = !isGroupPanelOpen();") &&
+    scriptContent.includes("if (isGroupPanelOpen()) {\n        event.preventDefault();\n        event.stopPropagation();\n        setNav2Open(false);"),
+    "group click handler and Esc shortcut must use isGroupPanelOpen() to toggle closed cleanly"
+  );
+});
