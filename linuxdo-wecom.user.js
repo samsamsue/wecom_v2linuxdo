@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.97
+// @version      0.8.98
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -1509,13 +1509,16 @@
     if (IS_ZHIHU) {
       try {
         const init = getZhihuInitialData();
-        const me = init?.initialState?.currentUser || init?.initialState?.entities?.users?.[init?.initialState?.currentUser];
+        const currentUrlToken = init?.initialState?.common?.currentUser;
+        const me = init?.initialState?.currentUser ||
+          (currentUrlToken ? init?.initialState?.entities?.users?.[currentUrlToken] : null) ||
+          init?.initialState?.entities?.users?.[init?.initialState?.currentUser];
         if (me && (me.name || me.urlToken || me.id)) {
           rememberCurrentUser({ username: me.name || me.urlToken, id: me.id || me.urlToken });
           return { username: cachedUsername, id: cachedUserId };
         }
       } catch {}
-      const profileLink = document.querySelector(".AppHeader-profile a[href*='/people/'], a[href*='/people/']");
+      const profileLink = document.querySelector(".AppHeader-profile a[href*='/people/'], a.AppHeader-profileEntry[href*='/people/']");
       if (profileLink) {
         const match = (profileLink.getAttribute("href") || "").match(/\/people\/([^/?#]+)/);
         if (match && match[1]) {
@@ -1526,28 +1529,16 @@
         }
       }
     }
-    if (IS_ZHIHU) {
-      const init = getZhihuInitialData();
-      const currentUrlToken = init?.initialState?.common?.currentUser;
-      if (currentUrlToken && init?.initialState?.entities?.users?.[currentUrlToken]) {
-        const u = init.initialState.entities.users[currentUrlToken];
-        rememberCurrentUser({ username: u.name || currentUrlToken, id: u.id || currentUrlToken });
-        return { username: cachedUsername, id: cachedUserId };
-      }
-      const userLink = document.querySelector(".AppHeader-profile a[href*='/people/'], a.AppHeader-profileEntry[href*='/people/'], a[href*='/people/']");
-      if (userLink) {
-        const match = (userLink.getAttribute("href") || "").match(/\/people\/([^/?#]+)/);
-        if (match && match[1]) {
-          const img = userLink.querySelector("img");
-          const name = img?.alt || match[1];
-          rememberCurrentUser({ username: name, id: match[1] });
+    if (IS_JUEJIN) {
+      try {
+        const nuxtUser = window.__NUXT__?.state?.auth?.user || window.__NUXT__?.state?.user?.userInfo;
+        if (nuxtUser && (nuxtUser.user_id || nuxtUser.user_name)) {
+          rememberCurrentUser({ username: nuxtUser.user_name || String(nuxtUser.user_id), id: nuxtUser.user_id });
           return { username: cachedUsername, id: cachedUserId };
         }
-      }
-    }
-    if (IS_JUEJIN) {
-      const userLink = document.querySelector(".avatar-wrapper a[href*='/user/'], .user-dropdown a[href*='/user/'], a.user-link[href*='/user/'], .nav-item a[href*='/user/']");
-      if (userLink) {
+      } catch {}
+      const userLink = document.querySelector(".main-header .user-dropdown a[href*='/user/'], .main-header .nav-item.menu a[href*='/user/'], .main-header .avatar-wrapper a[href*='/user/']");
+      if (userLink && !userLink.closest(".wecom-panel, .pin-list, .short-msg-list, .comment-list")) {
         const match = (userLink.getAttribute("href") || "").match(/\/user\/([^/?#]+)/);
         if (match && match[1]) {
           const img = userLink.querySelector("img");
@@ -25851,7 +25842,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.97";
+  const SCRIPT_VERSION = "0.8.98";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -43850,6 +43841,7 @@ ${replySectionGuide}
 
   function replyReferenceHtml(post) {
     if (IS_V2EX || (IS_LINUXDO && isThreadViewEnabled())) return "";
+    if ((IS_JUEJIN || IS_ZHIHU) && isThreadViewEnabled()) return "";
     // 若正文中已包含原生引用块，不再重复渲染引用
     if (post?.cooked && (post.cooked.includes('class="quote') || post.cooked.includes('<aside class="quote') || post.cooked.includes('<blockquote>'))) {
       return "";
@@ -53405,8 +53397,16 @@ ${replySectionGuide}
 
     if (IS_JUEJIN) {
       setTimeout(() => {
+        fetchJuejinUserProfile(null).then((profile) => {
+          if (profile && (profile.userId || profile.username)) {
+            syncRail();
+            if (chatState.topicId && typeof rerenderCurrentChatMessages === "function" && document.querySelector(".wecom-msg")) {
+              rerenderCurrentChatMessages();
+            }
+          }
+        }).catch(() => {});
         pollJuejinNotificationsOnce();
-      }, 800);
+      }, 600);
       startJuejinTopicPolling();
       startJuejinNotificationPolling();
     }

@@ -17043,3 +17043,74 @@ test("Test 222: Juejin comments expand nested reply_infos and /reply/list sub-re
   assert.strictEqual(incremental[0].id, "r2");
   assert.strictEqual(incremental[0].reply_to_post_number, 3);
 });
+
+test("Test 223: nested thread replies omit duplicate quote blocks on Juejin/Zhihu and feed author links never masquerade as current user", () => {
+  const vm = require("node:vm");
+  const refStart = scriptContent.indexOf("  function replyReferenceHtml(post) {");
+  const refEnd = scriptContent.indexOf("  function syncRenderedReplyReferences(", refStart);
+  assert.ok(refStart > 0 && refEnd > refStart, "must locate replyReferenceHtml");
+
+  const refCtx = {
+    IS_V2EX: false,
+    IS_LINUXDO: false,
+    IS_JUEJIN: true,
+    IS_ZHIHU: false,
+    isThreadViewEnabled: () => true,
+    replyReferenceInfo: () => ({ href: "#post_1", number: 1, name: "黄乐_", preview: "原文" }),
+    escapeHtml: (s) => String(s ?? ""),
+  };
+  vm.runInNewContext(`${scriptContent.slice(refStart, refEnd)}\nthis.replyReferenceHtml = replyReferenceHtml;`, refCtx);
+
+  assert.strictEqual(
+    refCtx.replyReferenceHtml({ post_number: 16, reply_to_post_number: 1, cooked: "<p>哈哈</p>" }),
+    "",
+    "must omit duplicate quote block on Juejin when nested thread view is active"
+  );
+  refCtx.IS_JUEJIN = false;
+  refCtx.IS_ZHIHU = true;
+  assert.strictEqual(
+    refCtx.replyReferenceHtml({ post_number: 5, reply_to_post_number: 2, cooked: "<p>同意</p>" }),
+    "",
+    "must omit duplicate quote block on Zhihu when nested thread view is active"
+  );
+
+  // Juejin current user detection must never pick up feed author links (.user-link)
+  const idStart = scriptContent.indexOf("  function rememberCurrentUser(");
+  const idEnd = scriptContent.indexOf("  function isTopicPath(", idStart);
+  const normStart = scriptContent.indexOf("  function normalizeUsername(");
+  const normEnd = scriptContent.indexOf("  function rememberCurrentUser(", normStart);
+  assert.ok(idStart > 0 && idEnd > idStart && normStart > 0 && normEnd > normStart, "must locate user identity helpers");
+
+  const idCtx = {
+    IS_V2EX: false,
+    IS_ZHIHU: false,
+    IS_JUEJIN: true,
+    cachedUsername: null,
+    cachedUserId: null,
+    window: {},
+    document: {
+      querySelector(sel) {
+        if (sel.includes("a.user-link") && !sel.includes(".main-header")) {
+          return { getAttribute: () => "/user/stranger_999", querySelector: () => ({ alt: "陌生人" }), closest: () => null };
+        }
+        return null;
+      }
+    },
+    preloadedCurrentUser: () => null,
+  };
+  vm.runInNewContext(
+    `${scriptContent.slice(normStart, normEnd)}\n${scriptContent.slice(idStart, idEnd)}\nthis.isMyPost = isMyPost;\nthis.getCurrentUserIdentity = getCurrentUserIdentity;`,
+    idCtx
+  );
+
+  assert.deepStrictEqual(
+    { ...idCtx.getCurrentUserIdentity() },
+    { username: null, id: null },
+    "must not misidentify a stranger's feed link as current logged-in user"
+  );
+  assert.strictEqual(
+    idCtx.isMyPost({ user_id: "stranger_999", username: "陌生人" }),
+    false,
+    "stranger's pin post must not be rendered as wecom-msg-me"
+  );
+});
