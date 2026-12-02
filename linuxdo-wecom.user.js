@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.74
+// @version      0.8.75
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -16233,6 +16233,32 @@
       font-weight: 600;
       white-space: nowrap;
     }
+    .wecom-msg-op-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 3px;
+      background: rgba(7, 193, 96, 0.12);
+      color: #07C160;
+      border: 1px solid rgba(7, 193, 96, 0.25);
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    html.wecom-dark .wecom-msg-op-badge,
+    html.${ROOT_CLASS}.wecom-dark .wecom-msg-op-badge {
+      background: rgba(7, 193, 96, 0.18);
+      color: #38D980;
+      border-color: rgba(56, 217, 128, 0.28);
+    }
+    html.wecom-thread-style-reddit .wecom-msg-header > .wecom-msg-op-badge,
+    html.wecom-thread-style-reddit .wecom-reddit-header > .wecom-msg-op-badge {
+      height: 17px !important;
+      line-height: 1 !important;
+      padding: 0 5px !important;
+    }
 
     /* 快捷 Toast 提示 */
     .wecom-mini-toast {
@@ -25662,7 +25688,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.74";
+  const SCRIPT_VERSION = "0.8.75";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -43837,6 +43863,43 @@ ${replySectionGuide}
     return `<div class="wecom-msg-tools">${sections.join('<div class="wecom-msg-tools-divider" role="separator"></div>')}</div>`;
   }
 
+  function isTopicOpPost(post) {
+    if (!post) return false;
+    if (post.is_op || post.isOp) return true;
+    if (Number(post.post_number) === 1) return true;
+    const opPost = chatState.postsByNumber?.get(1);
+    const opAuthor = chatState.topicData?.details?.created_by || opPost;
+    if (!opAuthor && !opPost) return false;
+
+    const opIds = [opAuthor?.id, opAuthor?.user_id, opPost?.user_id, opPost?.author_id]
+      .filter((v) => v != null && v !== "")
+      .map((v) => String(v));
+    const postIds = [post.user_id, post.author_id]
+      .filter((v) => v != null && v !== "")
+      .map((v) => String(v));
+    if (opIds.length && postIds.some((id) => opIds.includes(id))) return true;
+
+    const opTokens = [opAuthor?.url_token, opPost?.url_token]
+      .filter(Boolean)
+      .map((t) => String(t).trim().toLowerCase());
+    const postToken = post.url_token ? String(post.url_token).trim().toLowerCase() : "";
+    if (postToken && opTokens.includes(postToken)) return true;
+
+    const genericNames = new Set(["", "楼主", "匿名用户", "知友", "掘友", "v2ex_user", "沸点作者", "专栏作者", "提问者"]);
+    const opNames = [opAuthor?.username, opPost?.username]
+      .filter(Boolean)
+      .map((n) => String(n).trim().toLowerCase())
+      .filter((n) => !genericNames.has(n) && !/^用户_\d+$/.test(n));
+    const postName = post.username ? String(post.username).trim().toLowerCase() : "";
+    if (postName && opNames.includes(postName)) return true;
+
+    return false;
+  }
+
+  function renderOpBadgeHtml(isOpPost, label = "楼主") {
+    return isOpPost ? `<span class="wecom-msg-op-badge" title="${escapeHtml(label)}">${escapeHtml(label)}</span>` : "";
+  }
+
   function bubbleHtml(post, myName, childrenHtml = "") {
     const me = isMyPost(post, myName);
     const side = me ? "me" : "other";
@@ -43971,14 +44034,18 @@ ${replySectionGuide}
     const metaHtml = metaParts ? `<span class="wecom-msg-meta">${metaParts}</span>` : "";
     const isReddit = isRedditThreadStyle();
     const hasChildren = Boolean(childrenHtml);
+    const isOpSpeaker = isTopicOpPost(post);
+    const opAttr = isOpSpeaker ? ' data-is-op="1"' : "";
+    const opBadgeHtml = renderOpBadgeHtml(isOpSpeaker);
 
     if (!isReddit) {
       return `
-      <div class="wecom-msg wecom-msg-${side}${threadClass}" data-post-number="${post.post_number}"${post.id ? ` data-post-id="${post.id}"` : ""}${post.floor != null ? ` data-floor="${post.floor}"` : ""}${threadAttr} data-username="${escapeHtml(post.username || "")}"${me ? ' data-mine="1"' : ""}${post.zhihu_pending ? ' data-zhihu-pending="1"' : ""}>
+      <div class="wecom-msg wecom-msg-${side}${threadClass}" data-post-number="${post.post_number}"${post.id ? ` data-post-id="${post.id}"` : ""}${post.floor != null ? ` data-floor="${post.floor}"` : ""}${threadAttr} data-username="${escapeHtml(post.username || "")}"${me ? ' data-mine="1"' : ""}${opAttr}${post.zhihu_pending ? ' data-zhihu-pending="1"' : ""}>
         <span class="wecom-msg-avatar" style="background:${avatarBg}"${userCardAttributes(post)}>${avatar}</span>
         <div class="wecom-msg-content">
           <div class="wecom-msg-header">
             <span class="wecom-msg-name"${userCardAttributes(post)}>${escapeHtml(displayName)}</span>
+            ${opBadgeHtml}
             ${renderUserTagsHtml(post.username || displayName)}
             ${replyInd}
             ${metaHtml}
@@ -43996,7 +44063,7 @@ ${replySectionGuide}
     }
 
     return `
-      <div class="wecom-msg wecom-reddit-node shreddit-comment wecom-msg-${side}${threadClass}" data-post-number="${post.post_number}"${post.id ? ` data-post-id="${post.id}"` : ""}${post.floor != null ? ` data-floor="${post.floor}"` : ""}${threadAttr} data-username="${escapeHtml(post.username || "")}"${me ? ' data-mine="1"' : ""}${post.zhihu_pending ? ' data-zhihu-pending="1"' : ""}>
+      <div class="wecom-msg wecom-reddit-node shreddit-comment wecom-msg-${side}${threadClass}" data-post-number="${post.post_number}"${post.id ? ` data-post-id="${post.id}"` : ""}${post.floor != null ? ` data-floor="${post.floor}"` : ""}${threadAttr} data-username="${escapeHtml(post.username || "")}"${me ? ' data-mine="1"' : ""}${opAttr}${post.zhihu_pending ? ' data-zhihu-pending="1"' : ""}>
         <div class="wecom-reddit-row">
           <div class="wecom-reddit-gutter">
             <span class="wecom-msg-avatar wecom-reddit-avatar" style="background:${avatarBg}"${userCardAttributes(post)}>${avatar}</span>
@@ -44004,6 +44071,7 @@ ${replySectionGuide}
           <div class="wecom-msg-content wecom-reddit-body-col">
             <div class="wecom-msg-header wecom-reddit-header">
               <span class="wecom-msg-name"${userCardAttributes(post)}>${escapeHtml(displayName)}</span>
+              ${opBadgeHtml}
               ${renderUserTagsHtml(post.username || displayName)}
               <span class="wecom-reddit-dot">·</span>
               ${metaHtml}
@@ -47089,7 +47157,8 @@ ${replySectionGuide}
       created_at: opCreated,
       like_count: opLikesCount,
       actions_summary: opLikesCount > 0 ? [{ id: 2, count: opLikesCount }] : [],
-      v2ex_topic_stats: v2exTopicStats
+      v2ex_topic_stats: v2exTopicStats,
+      is_op: true
     };
     const posts = [opPost];
 
@@ -47139,6 +47208,10 @@ ${replySectionGuide}
       const timeText = timeNode?.getAttribute("title") || timeNode?.textContent?.trim() || "";
       const likesEl = cell.querySelector(".small.fade") || cell.querySelector("img[alt='❤️']")?.closest(".small, .fade, span");
       const likesCount = likesEl ? parseInt(likesEl.textContent.trim().replace(/\D/g, ""), 10) || 0 : 0;
+      const isReplyOp = Boolean(
+        cell.querySelector(".badge.op, .op") ||
+        (opUsername && opUsername !== "v2ex_user" && username && username.toLowerCase() === opUsername.toLowerCase())
+      );
 
       posts.push({
         id: rid,
@@ -47150,7 +47223,8 @@ ${replySectionGuide}
         cooked: content,
         created_at: timeText,
         like_count: likesCount,
-        actions_summary: likesCount > 0 ? [{ id: 2, count: likesCount }] : []
+        actions_summary: likesCount > 0 ? [{ id: 2, count: likesCount }] : [],
+        is_op: isReplyOp
       });
     });
 
@@ -48710,6 +48784,13 @@ ${replySectionGuide}
     return currentFloor;
   }
 
+  function isZhihuCommentAuthorFlag(commentObj, authorObj) {
+    return Boolean(
+      String(commentObj?.author_role || authorObj?.role || "").toLowerCase() === "author" ||
+      (Array.isArray(commentObj?.author_tag) && commentObj.author_tag.some((t) => /作者|答主|楼主|op/i.test(String(t?.text || t?.type || t || ""))))
+    );
+  }
+
   function renderZhihuCommentBubble(comm, idx, depth = 0) {
     const authorName = escapeHtml(comm.authorName || "知友");
     const avatarBg = comm.authorAvatar ? "transparent" : avatarColor(authorName);
@@ -48730,6 +48811,23 @@ ${replySectionGuide}
     const contentHtml = formatZhihuCommentContent(comm.content);
     const childClass = (comm.isChild || depth > 0) ? " is-thread-child" : "";
     const depthAttr = depth > 0 ? ` data-thread-depth="${depth}"` : "";
+    const parentPost = typeof zhihuCommentThreadState !== "undefined" ? zhihuCommentThreadState.parentPost : null;
+    const isCommOp = isTopicOpPost({
+      user_id: comm.authorId,
+      url_token: comm.authorToken,
+      username: comm.authorName
+    });
+    const isCommParentAuthor = Boolean(
+      comm.isAuthor ||
+      (parentPost && (
+        (comm.authorId && [parentPost.user_id, parentPost.author_id].some((id) => id != null && String(id) === String(comm.authorId))) ||
+        (comm.authorToken && parentPost.url_token && String(parentPost.url_token).toLowerCase() === String(comm.authorToken).toLowerCase()) ||
+        (comm.authorName && comm.authorName !== "知友" && parentPost.username && parentPost.username === comm.authorName)
+      ))
+    );
+    const opBadgeHtml = isCommOp
+      ? renderOpBadgeHtml(true, "楼主")
+      : (isCommParentAuthor ? renderOpBadgeHtml(true, "作者") : "");
 
     const renderedChildren = Array.isArray(comm.children) && comm.children.length > 0
       ? comm.children.map((child, cIdx) => renderZhihuCommentBubble(child, cIdx, depth + 1)).join("")
@@ -48782,6 +48880,7 @@ ${replySectionGuide}
         <div class="wecom-msg-content">
           <div class="wecom-msg-header">
             <span class="wecom-msg-name">${authorName}</span>
+            ${opBadgeHtml}
             ${renderUserTagsHtml(authorName)}
             ${replyInd}
             <span class="wecom-msg-meta">
@@ -48812,6 +48911,7 @@ ${replySectionGuide}
           <div class="wecom-msg-content wecom-reddit-body-col">
             <div class="wecom-msg-header wecom-reddit-header">
               <span class="wecom-msg-name">${authorName}</span>
+              ${opBadgeHtml}
               ${renderUserTagsHtml(authorName)}
               <span class="wecom-reddit-dot">·</span>
               <span class="wecom-msg-meta">
@@ -49171,6 +49271,9 @@ ${replySectionGuide}
       const rootItem = {
         id: String(c.id || Math.random()),
         authorName: author.name || "知友",
+        authorId: author.id ? String(author.id) : "",
+        authorToken: String(author.url_token || author.urlToken || ""),
+        isAuthor: isZhihuCommentAuthorFlag(c, author),
         authorAvatar: author.avatar_url || author.avatarUrl || "",
         content: c.content || "",
         createdTime: parsedTime || 0,
@@ -49195,6 +49298,9 @@ ${replySectionGuide}
           const childItem = {
             id: String(cc.id || Math.random()),
             authorName: childAuthor.name || "知友",
+            authorId: childAuthor.id ? String(childAuthor.id) : "",
+            authorToken: String(childAuthor.url_token || childAuthor.urlToken || ""),
+            isAuthor: isZhihuCommentAuthorFlag(cc, childAuthor),
             authorAvatar: childAuthor.avatar_url || childAuthor.avatarUrl || "",
             content: cc.content || "",
             createdTime: parsedChildTime || 0,
@@ -49355,6 +49461,9 @@ ${replySectionGuide}
       formatted.push({
         id: String(cc.id || Math.random()),
         authorName: childAuthor.name || "知友",
+        authorId: childAuthor.id ? String(childAuthor.id) : "",
+        authorToken: String(childAuthor.url_token || childAuthor.urlToken || ""),
+        isAuthor: isZhihuCommentAuthorFlag(cc, childAuthor),
         authorAvatar: childAuthor.avatar_url || childAuthor.avatarUrl || "",
         content: cc.content || "",
         createdTime: parsedChildTime || 0,

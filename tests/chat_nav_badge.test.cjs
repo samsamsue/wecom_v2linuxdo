@@ -16109,3 +16109,70 @@ test("Test 204: AI summary concise style expands bulleted main post coverage ins
     "other styles like 'sharp' must retain default prompt rules"
   );
 });
+
+test("Test 205: Conversation message stream clearly labels topic OP (楼主) across standard, Reddit, and Zhihu comment views (v0.8.75)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8");
+
+  // 1. CSS rules for .wecom-msg-op-badge (light, dark, and reddit)
+  assert.ok(
+    userContent.includes(".wecom-msg-op-badge {") &&
+    userContent.includes("html.wecom-dark .wecom-msg-op-badge,") &&
+    userContent.includes("html.wecom-thread-style-reddit .wecom-msg-header > .wecom-msg-op-badge,"),
+    "RAW_CSS must style .wecom-msg-op-badge for light, dark, and Reddit modes"
+  );
+
+  // 2. Render integration in bubbleHtml and renderZhihuCommentBubble
+  assert.ok(
+    userContent.includes("const isOpSpeaker = isTopicOpPost(post);") &&
+    userContent.includes("const opBadgeHtml = renderOpBadgeHtml(isOpSpeaker);") &&
+    userContent.includes("${opBadgeHtml}"),
+    "bubbleHtml must compute and render opBadgeHtml in both normal and Reddit headers"
+  );
+  assert.ok(
+    userContent.includes("function isZhihuCommentAuthorFlag(") &&
+    userContent.includes("renderOpBadgeHtml(true, \"作者\")"),
+    "Zhihu comment drawer must highlight topic OP and parent answer author"
+  );
+
+  // 3. V2EX reply parsing marks replies from topic creator with is_op
+  assert.ok(
+    userContent.includes("const isReplyOp = Boolean(") &&
+    userContent.includes("is_op: isReplyOp"),
+    "parseV2exTopicDoc must mark OP replies with is_op"
+  );
+
+  // 4. Functional verification of isTopicOpPost and renderOpBadgeHtml
+  const escapeHtml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const fnStart = userContent.indexOf("function isTopicOpPost(");
+  const fnEnd = userContent.indexOf("function bubbleHtml(", fnStart);
+  assert.ok(fnStart > 0 && fnEnd > fnStart, "must locate isTopicOpPost and renderOpBadgeHtml");
+
+  const chatState = {
+    postsByNumber: new Map([
+      [1, { post_number: 1, user_id: 101, username: "alice", url_token: "alice-tok" }]
+    ]),
+    topicData: {
+      details: {
+        created_by: { id: 101, username: "alice" }
+      }
+    }
+  };
+  const helpers = new Function("chatState", "escapeHtml", `
+    ${userContent.slice(fnStart, fnEnd)}
+    return { isTopicOpPost, renderOpBadgeHtml };
+  `)(chatState, escapeHtml);
+
+  assert.strictEqual(helpers.isTopicOpPost({ post_number: 1, username: "anyone" }), true, "#1 post is always OP");
+  assert.strictEqual(helpers.isTopicOpPost({ post_number: 12, user_id: 101, username: "alice" }), true, "reply matching user_id is OP");
+  assert.strictEqual(helpers.isTopicOpPost({ post_number: 15, username: "ALICE" }), true, "reply matching username case-insensitively is OP");
+  assert.strictEqual(helpers.isTopicOpPost({ post_number: 18, url_token: "alice-tok" }), true, "reply matching url_token is OP");
+  assert.strictEqual(helpers.isTopicOpPost({ post_number: 20, user_id: 202, username: "bob" }), false, "other user reply is NOT OP");
+  assert.strictEqual(helpers.isTopicOpPost({ post_number: 21, username: "知友" }), false, "generic placeholder name must not false-match");
+
+  assert.strictEqual(
+    helpers.renderOpBadgeHtml(true),
+    '<span class="wecom-msg-op-badge" title="楼主">楼主</span>',
+    "renderOpBadgeHtml must render 楼主 badge"
+  );
+  assert.strictEqual(helpers.renderOpBadgeHtml(false), "", "renderOpBadgeHtml returns empty string for non-OP");
+});
