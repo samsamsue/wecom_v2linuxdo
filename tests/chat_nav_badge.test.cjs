@@ -16269,3 +16269,56 @@ test("Test 207: Thread relationship resolver handles CJK punctuation, #N @user o
   assert.equal(partialTree.length, 1, "carol must nest under bob in partial page tree");
   assert.equal(partialTree[0].children[0].username, "carol");
 });
+
+test("Test 208: Linux.do boosts render inside .wecom-msg-bubble above nested replies and are excluded from lightbox/timeline previews (v0.8.81)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8").replace(/\r\n/g, "\n");
+
+  // 1. Standard bubble mode & Reddit mode place boostsHtml inside .wecom-msg-bubble
+  assert.ok(
+    userContent.includes(
+      '<div class="wecom-msg-bubble">\n' +
+      '            ${replyReferenceHtml(post)}\n' +
+      '            <div class="wecom-msg-body">${bodyHtml}</div>\n' +
+      '            ${boostsHtml(post)}\n' +
+      '            ${childrenHtml || ""}\n' +
+      '          </div>\n' +
+      '          ${toolsMenuHtml}'
+    ),
+    "bubbleHtml (standard mode) must render boostsHtml inside .wecom-msg-bubble before childrenHtml"
+  );
+  assert.ok(
+    userContent.includes(
+      '<div class="wecom-msg-bubble wecom-reddit-content">\n' +
+      '              ${replyReferenceHtml(post)}\n' +
+      '              <div class="wecom-msg-body">${bodyHtml}</div>\n' +
+      '              ${boostsHtml(post)}\n' +
+      '            </div>\n' +
+      '            ${toolsMenuHtml}'
+    ),
+    "bubbleHtml (Reddit mode) must render boostsHtml inside .wecom-msg-bubble"
+  );
+
+  // 2. Dynamic boost submission inserts inside ownBubble (never bubble.after)
+  assert.ok(
+    userContent.includes('const childrenBox = ownBubble.querySelector(":scope > .wecom-reply-children");') &&
+    userContent.includes("if (childrenBox) childrenBox.before(boostsContainer);\n            else ownBubble.appendChild(boostsContainer);") &&
+    !userContent.includes("if (bubble) bubble.after(boostsContainer);"),
+    "live boost append must insert boosts inside ownBubble before .wecom-reply-children"
+  );
+
+  // 3. CSS & DOM reader isolation (image lightbox & timeline preview)
+  assert.ok(
+    userContent.includes(".wecom-msg-bubble > .wecom-msg-boosts {") &&
+    userContent.includes(".wecom-msg-me:not(.is-thread-child) .wecom-msg-bubble > .wecom-msg-boosts .wecom-boost-item {"),
+    "CSS must style boosts inside both normal and outgoing bubbles"
+  );
+  assert.ok(
+    userContent.includes('if (image.closest(".wecom-msg-boosts")) return false;'),
+    "isPreviewableChatImage must exclude boost avatars/emojis inside bubbles"
+  );
+  assert.ok(
+    userContent.includes(".wecom-msg-boosts, .wecom-reply-children") &&
+    userContent.includes("getTimelineFloorPreview"),
+    "getTimelineFloorPreview must strip .wecom-msg-boosts and .wecom-reply-children"
+  );
+});
