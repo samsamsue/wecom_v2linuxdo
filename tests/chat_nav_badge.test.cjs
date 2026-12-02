@@ -16642,3 +16642,29 @@ test("Test 215: OP badge (.wecom-msg-op-badge) uses understated muted neutral st
   assert.ok(!darkOpRule[0].includes("#38D980"), "dark OP badge must not use bright green text");
   assert.ok(darkOpRule[0].includes("border: none;"), "dark OP badge must omit border outline");
 });
+
+test("Test 216: Zhihu child more-replies button aligns at the left branch endpoint when embedded children exist", () => {
+  const leftEntryRule = scriptContent.match(
+    /html:not\(\.wecom-thread-style-reddit\) \.wecom-reply-children:not\(\.has-no-children\):has\(\.wecom-msg\) > \.wecom-zhihu-child-more-entry\s*\{[\s\S]*?\}/
+  );
+  assert.ok(
+    leftEntryRule && leftEntryRule[0].includes("justify-content: flex-start !important;"),
+    "must left-align .wecom-zhihu-child-more-entry to meet the embedded tree branch"
+  );
+
+  const leftBtnRule = scriptContent.match(
+    /html:not\(\.wecom-thread-style-reddit\) \.wecom-reply-children:not\(\.has-no-children\):has\(\.wecom-msg\) > \.wecom-zhihu-child-more-entry > \.wecom-zhihu-child-more-btn\s*\{[\s\S]*?\}/
+  );
+  assert.ok(
+    leftBtnRule && leftBtnRule[0].includes("margin-left: 0 !important;"),
+    "must reset margin-left: auto on .wecom-zhihu-child-more-btn when branch points to it"
+  );
+
+  const emptyGuardRule = scriptContent.match(
+    /html:not\(\.wecom-thread-style-reddit\) \.wecom-reply-children:not\(:has\(\.wecom-msg\)\) > \.wecom-zhihu-child-more-entry::before\s*\{[\s\S]*?\}/
+  );
+  assert.ok(
+    emptyGuardRule && emptyGuardRule[0].includes("display: none !important;"),
+    "must suppress dangling branch ::before when no rendered child messages exist"
+  );
+});
