@@ -17291,3 +17291,74 @@ test("Juejin comment publish uses same-origin gateway without CORS failure and i
     "applyImageAutoLayout must promote data-actualsrc/data-original lazy image URLs"
   );
 });
+
+// Test 226: completeComposerSubmission / refreshTopicAfterSubmission skip Discourse /t/:id.json sync on Juejin/Zhihu/V2EX
+test("completeComposerSubmission and refreshTopicAfterSubmission do not trigger Discourse 404 sync error on Juejin/Zhihu/V2EX", async () => {
+  const vm = require("node:vm");
+  const compStart = scriptContent.indexOf("  function completeComposerSubmission(");
+  const compEnd = scriptContent.indexOf("  async function submitNativeReply(", compStart);
+  const refStart = scriptContent.indexOf("  async function refreshTopicOnce(");
+  const refEnd = scriptContent.indexOf("  /* ============================== V2EX", refStart);
+  assert.ok(compStart > 0 && compEnd > compStart && refStart > 0 && refEnd > refStart, "must locate submission sync helpers");
+
+  const statusLog = [];
+  let apiCalls = 0;
+  let domSyncCalls = 0;
+  const ctx = {
+    IS_V2EX: false,
+    IS_JUEJIN: true,
+    IS_ZHIHU: false,
+    COMPOSER_INPUT_SETTLE_MS: 0,
+    POST_SYNC_RETRY_DELAYS_MS: [0],
+    chatState: { topicId: "75820001" },
+    composerBridgeState: { replyToPostNumber: null, nativeTopicId: "75820001", nativeReplyToPostNumber: 1 },
+    isSameTopic: (a, b) => String(a) === String(b),
+    storeComposerDraft: () => {},
+    hideTargetedReply: () => {},
+    clearNativeComposerDraft: () => {},
+    setComposeStatus: (msg, type, sticky) => statusLog.push({ msg, type, sticky }),
+    withSubmittedReplyMetadata: (p) => p,
+    appendFreshPosts: () => {},
+    scheduleSubmittedPostSync: () => { domSyncCalls += 1; },
+    refreshTopicAfterSubmission: async () => { apiCalls += 1; },
+    api: async () => { apiCalls += 1; throw new Error("should not call Discourse api on Juejin"); },
+    delay: async () => {},
+    document: { querySelector: () => null },
+    console: { error: () => {} },
+    Promise, String, Number
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(compStart, compEnd)}\nthis.completeComposerSubmission = completeComposerSubmission;`,
+    ctx
+  );
+
+  const mockInput = { value: "回复内容" };
+  ctx.completeComposerSubmission(mockInput);
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.strictEqual(mockInput.value, "", "composer input must be cleared");
+  assert.strictEqual(apiCalls, 0, "Juejin must NOT call Discourse refreshTopicAfterSubmission");
+  assert.strictEqual(domSyncCalls, 0, "Juejin must NOT call Discourse scheduleSubmittedPostSync");
+  assert.deepStrictEqual(statusLog, [{ msg: "已发送", type: "success", sticky: false }]);
+
+  // Verify real refreshTopicOnce / refreshTopicAfterSubmission also guard IS_JUEJIN / IS_ZHIHU / IS_V2EX directly
+  const rCtx = {
+    IS_V2EX: false,
+    IS_JUEJIN: false,
+    IS_ZHIHU: true,
+    COMPOSER_INPUT_SETTLE_MS: 0,
+    POST_SYNC_RETRY_DELAYS_MS: [0],
+    chatState: { topicId: "665544" },
+    isSameTopic: (a, b) => String(a) === String(b),
+    api: async () => { throw new Error("Discourse 404"); },
+    delay: async () => {},
+    Promise
+  };
+  vm.runInNewContext(
+    `${scriptContent.slice(refStart, refEnd)}\nthis.refreshTopicOnce = refreshTopicOnce;\nthis.refreshTopicAfterSubmission = refreshTopicAfterSubmission;`,
+    rCtx
+  );
+  assert.strictEqual(await rCtx.refreshTopicOnce("665544"), 0);
+  await rCtx.refreshTopicAfterSubmission("665544");
+});

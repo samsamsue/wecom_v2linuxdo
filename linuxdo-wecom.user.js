@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.100
+// @version      0.8.101
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25849,7 +25849,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.100";
+  const SCRIPT_VERSION = "0.8.101";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -47101,7 +47101,7 @@ ${replySectionGuide}
     composerBridgeState.nativeTopicId = null;
     composerBridgeState.nativeReplyToPostNumber = null;
     setComposeStatus("已发送", "success", false);
-    if (topicId && !IS_V2EX) {
+    if (topicId && !IS_V2EX && !IS_JUEJIN && !IS_ZHIHU) {
       const rawPost = submittedPost?.post || submittedPost;
       const post = withSubmittedReplyMetadata(rawPost, requestedReply);
       if (post && (post.id || post.post_number)) {
@@ -47256,6 +47256,7 @@ ${replySectionGuide}
             scrollToSubmittedReply(chatBody, 0, replyTo);
           }, 100);
         }
+        showWecomToast("回复发送成功！", "success", 2000);
         return;
       }
       if (IS_V2EX) {
@@ -51466,6 +51467,7 @@ ${replySectionGuide}
   }
 
   async function refreshTopicOnce(topicId) {
+    if (IS_V2EX || IS_JUEJIN || IS_ZHIHU || !topicId) return 0;
     const data = await api(`/t/${topicId}.json`, { cache: "no-store" });
     if (chatState.topicId !== topicId) return;
     const body = document.querySelector(".wecom-chat-body");
@@ -51484,7 +51486,7 @@ ${replySectionGuide}
   }
 
   async function refreshTopicAfterSubmission(topicId) {
-    if (!topicId || !isSameTopic(chatState.topicId, topicId)) return;
+    if (IS_V2EX || IS_JUEJIN || IS_ZHIHU || !topicId || !isSameTopic(chatState.topicId, topicId)) return;
     await delay(COMPOSER_INPUT_SETTLE_MS);
     let lastError = null;
     for (const delayMs of POST_SYNC_RETRY_DELAYS_MS) {
