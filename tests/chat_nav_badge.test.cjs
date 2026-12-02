@@ -16325,3 +16325,63 @@ test("Test 208: Linux.do boosts render inside .wecom-msg-bubble above nested rep
     "getTimelineFloorPreview must strip .wecom-msg-boosts and .wecom-reply-children"
   );
 });
+
+test("Test 209: Alt+H shortcut toggles chat detail avatar visibility across WeCom UI with native/Reddit guards (v0.8.84)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8").replace(/\r\n/g, "\n");
+
+  // 1. Shortcut binding, helper reuse, and UI tips
+  assert.ok(
+    userContent.includes("function toggleHideChatAvatarByShortcut(options = {})") &&
+    userContent.includes('!e.shiftKey && !e.repeat && (key === "h" || code === "KeyH")') &&
+    userContent.includes("toggleHideChatAvatarByShortcut();"),
+    "bindViewModeShortcut must bind Alt+H to toggleHideChatAvatarByShortcut"
+  );
+  assert.ok(
+    userContent.includes("隐藏 / 显示对话详情头像") &&
+    userContent.includes('<kbd class="wecom-kbd">Alt</kbd> + <kbd class="wecom-kbd">H</kbd>') &&
+    userContent.includes("隐藏对话详情头像 (Alt+H)"),
+    "shortcut dialog and settings menu must display Alt+H shortcut"
+  );
+
+  // 2. Functional behavior check
+  const fnStart = userContent.indexOf("function toggleHideChatAvatarByShortcut(");
+  const fnEnd = userContent.indexOf("function bindViewModeShortcut(", fnStart);
+  assert.ok(fnStart > 0 && fnEnd > fnStart, "must locate toggleHideChatAvatarByShortcut");
+
+  let hidden = false;
+  let reddit = false;
+  let viewMode = "im";
+  const toasts = [];
+  const toggleFn = new Function(
+    "otherThemeActive",
+    "getViewMode",
+    "isRedditThreadStyle",
+    "showMiniToast",
+    "isHideChatAvatar",
+    "setHideChatAvatar",
+    `${userContent.slice(fnStart, fnEnd)} return toggleHideChatAvatarByShortcut;`
+  )(
+    () => false,
+    () => viewMode,
+    () => reddit,
+    (msg) => toasts.push(msg),
+    () => hidden,
+    (v) => { hidden = Boolean(v); }
+  );
+
+  assert.strictEqual(toggleFn(), true);
+  assert.strictEqual(hidden, true);
+  assert.strictEqual(toasts.pop(), "已隐藏对话详情头像 (Alt+H)");
+
+  assert.strictEqual(toggleFn(), true);
+  assert.strictEqual(hidden, false);
+  assert.strictEqual(toasts.pop(), "已显示对话详情头像 (Alt+H)");
+
+  reddit = true;
+  assert.strictEqual(toggleFn(), false);
+  assert.strictEqual(toasts.pop(), "Reddit 树状模式不支持隐藏头像");
+
+  reddit = false;
+  viewMode = "native";
+  assert.strictEqual(toggleFn(), false, "must ignore shortcut in native view mode");
+});

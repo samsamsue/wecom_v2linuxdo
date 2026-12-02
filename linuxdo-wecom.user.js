@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.83
+// @version      0.8.84
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -20550,6 +20550,16 @@
 
                 <div class="wecom-tips-item">
                   <div class="wecom-tips-item-info">
+                    <div class="wecom-tips-item-name">隐藏 / 显示对话详情头像</div>
+                    <div class="wecom-tips-item-desc">一键切换是否隐藏右侧对话流及顶栏的头像（非 Reddit 树状模式下生效）。</div>
+                  </div>
+                  <div class="wecom-tips-badge">
+                    <kbd class="wecom-kbd">Alt</kbd> + <kbd class="wecom-kbd">H</kbd>
+                  </div>
+                </div>
+
+                <div class="wecom-tips-item">
+                  <div class="wecom-tips-item-info">
                     <div class="wecom-tips-item-name">聚焦会话列表搜索框</div>
                     <div class="wecom-tips-item-desc">光标瞬间聚焦到左侧搜索栏，直接输入关键词检索全站话题。</div>
                   </div>
@@ -25197,7 +25207,7 @@ ${replySectionGuide}
       chatAvatarToggleBtn.classList.toggle("is-active", hidden);
       chatAvatarToggleBtn.classList.toggle("is-disabled", isReddit);
       chatAvatarToggleBtn.setAttribute("aria-pressed", hidden ? "true" : "false");
-      chatAvatarToggleBtn.title = labelText;
+      chatAvatarToggleBtn.title = isReddit ? labelText : `${labelText} (Alt+H)`;
       const labelEl = chatAvatarToggleBtn.querySelector(".wecom-chat-more-label");
       if (labelEl) labelEl.textContent = isReddit ? "隐藏头像(不可用)" : labelText;
     }
@@ -25444,7 +25454,7 @@ ${replySectionGuide}
       `<button type="button" role="menuitemcheckbox" class="wecom-menu-mask-avatar" aria-checked="false">` +
       `${ICONS.disguise}<span class="wecom-menu-label">百家姓/九宫格头像</span><span class="wecom-menu-state-badge is-off">已关闭</span></button>` +
       `<button type="button" role="menuitemcheckbox" class="wecom-menu-toggle-hide-chat-avatar" aria-checked="false">` +
-      `${ICONS.userOff}<span class="wecom-menu-label">隐藏对话详情头像</span><span class="wecom-menu-state-badge is-off">已关闭</span></button>` +
+      `${ICONS.userOff}<span class="wecom-menu-label">隐藏对话详情头像 (Alt+H)</span><span class="wecom-menu-state-badge is-off">已关闭</span></button>` +
       `<button type="button" role="menuitemcheckbox" class="wecom-menu-toggle-hide-unused-ui" aria-checked="false">` +
       `${ICONS.circleOff}<span class="wecom-menu-label">隐藏无用图标和按钮</span><span class="wecom-menu-state-badge is-off">已关闭</span></button>` +
       `<div class="wecom-theme-menu-title wecom-theme-menu-divider">消息功能</div>` +
@@ -25575,11 +25585,7 @@ ${replySectionGuide}
       if (hideChatAvatarBtn) {
         event.preventDefault();
         event.stopPropagation();
-        if (isRedditThreadStyle()) {
-          showMiniToast("Reddit 树状模式不支持隐藏头像");
-          return;
-        }
-        setHideChatAvatar(!isHideChatAvatar());
+        toggleHideChatAvatarByShortcut({ toast: false });
         return;
       }
       const hideUnusedUiBtn = event.target.closest(".wecom-menu-toggle-hide-unused-ui");
@@ -25785,7 +25791,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.83";
+  const SCRIPT_VERSION = "0.8.84";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -39942,7 +39948,7 @@ ${replySectionGuide}
                   <span class="wecom-chat-more-icon">${ICONS.refresh}</span>
                   <span class="wecom-chat-more-label">刷新本话题</span>
                 </button>
-                <button type="button" class="wecom-icon-btn wecom-chat-more-item wecom-chat-avatar-toggle${isHideChatAvatar() ? " is-active" : ""}" title="${isHideChatAvatar() ? "显示对话头像" : "隐藏对话头像"}" aria-label="隐藏对话头像" aria-pressed="${isHideChatAvatar() ? "true" : "false"}">
+                <button type="button" class="wecom-icon-btn wecom-chat-more-item wecom-chat-avatar-toggle${isHideChatAvatar() ? " is-active" : ""}" title="${isHideChatAvatar() ? "显示对话头像 (Alt+H)" : "隐藏对话头像 (Alt+H)"}" aria-label="隐藏对话头像" aria-pressed="${isHideChatAvatar() ? "true" : "false"}">
                   <span class="wecom-chat-more-icon">${ICONS.userOff}</span>
                   <span class="wecom-chat-more-label">${isHideChatAvatar() ? "显示对话头像" : "隐藏对话头像"}</span>
                 </button>
@@ -41242,12 +41248,7 @@ ${replySectionGuide}
     }
     if (event.target.closest(".wecom-chat-avatar-toggle")) {
       consumeClick(event);
-      if (isRedditThreadStyle()) {
-        showMiniToast("Reddit 树状模式不支持隐藏头像");
-        closeAllPlatformDropdowns();
-        return true;
-      }
-      setHideChatAvatar(!isHideChatAvatar());
+      toggleHideChatAvatarByShortcut({ toast: false });
       closeAllPlatformDropdowns();
       return true;
     }
@@ -51392,6 +51393,20 @@ ${replySectionGuide}
     }
   }
 
+  function toggleHideChatAvatarByShortcut(options = {}) {
+    if (otherThemeActive() || getViewMode() === "native") return false;
+    if (isRedditThreadStyle()) {
+      showMiniToast("Reddit 树状模式不支持隐藏头像");
+      return false;
+    }
+    const next = !isHideChatAvatar();
+    setHideChatAvatar(next);
+    if (options.toast !== false) {
+      showMiniToast(next ? "已隐藏对话详情头像 (Alt+H)" : "已显示对话详情头像 (Alt+H)");
+    }
+    return true;
+  }
+
   function bindViewModeShortcut() {
     if (window.__wecomViewModeShortcutBound) return;
     window.__wecomViewModeShortcutBound = true;
@@ -51403,6 +51418,13 @@ ${replySectionGuide}
         e.preventDefault();
         e.stopPropagation();
         toggleViewModeByShortcut();
+        return;
+      }
+      if (!e.shiftKey && !e.repeat && (key === "h" || code === "KeyH")) {
+        if (otherThemeActive() || getViewMode() === "native") return;
+        e.preventDefault();
+        e.stopPropagation();
+        toggleHideChatAvatarByShortcut();
       }
     }, true);
   }
