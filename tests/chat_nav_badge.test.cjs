@@ -17114,3 +17114,103 @@ test("Test 223: nested thread replies omit duplicate quote blocks on Juejin/Zhih
     "stranger's pin post must not be rendered as wecom-msg-me"
   );
 });
+
+// Test 224: getTopicNativePath, openNativeTopicView, replaceTopicPostUrl & syncTopicLastReadHref avoid 404 routes on Juejin/Zhihu/V2EX/Linux.do
+test("getTopicNativePath and URL helpers resolve valid native URLs across all platforms without 404 /t/ rewrites", () => {
+  const routeStart = scriptContent.indexOf("  /** /t/:slug/:id(/:post) 或 /t/:id(/:post) */");
+  const routeEnd = scriptContent.indexOf("  function topicIdFromPath(", routeStart);
+  const nativeStart = scriptContent.indexOf("  function getTopicNativePath()");
+  const nativeEnd = scriptContent.indexOf("  function isCfPopupWindow()", nativeStart);
+  const syncStart = scriptContent.indexOf("  function syncTopicLastReadHref(");
+  const syncEnd = scriptContent.indexOf("  function visibleTopicPosts(", syncStart);
+  assert.ok(routeStart > 0 && routeEnd > routeStart, "must locate topicRouteFromPath");
+  assert.ok(nativeStart > 0 && nativeEnd > nativeStart, "must locate getTopicNativePath");
+  assert.ok(syncStart > 0 && syncEnd > syncStart, "must locate syncTopicLastReadHref");
+
+  // .wecom-win-close must delegate to openNativeTopicView instead of bare location.reload()
+  assert.match(
+    scriptContent,
+    /if\s*\(event\.target\.closest\("\.wecom-win-close"\)\)\s*\{\s*consumeClick\(event\);\s*openNativeTopicView\(\);\s*return true;\s*\}/s,
+    ".wecom-win-close must delegate to openNativeTopicView()"
+  );
+
+  const vm = require("vm");
+  const mockRow = {
+    attrs: { href: "/pin/7582192341000000001" },
+    dataset: {},
+    getAttribute(k) { return this.attrs[k] || ""; },
+    setAttribute(k, v) { this.attrs[k] = v; }
+  };
+  let lastReplacedUrl = "";
+  const ctx = {
+    IS_V2EX: false,
+    IS_JUEJIN: true,
+    IS_ZHIHU: false,
+    IS_LINUXDO: false,
+    suppressHistoryApply: false,
+    chatState: { topicId: "7582192341000000001", slug: "pin", renderedFirstIdx: -1 },
+    listState: { topics: [{ id: "juejin_notification_entry", open_url: "https://juejin.cn/notification" }] },
+    location: { pathname: "/t/pin/7582192341000000001", search: "", hash: "", hostname: "juejin.cn" },
+    history: {
+      state: {},
+      replaceState(_st, _t, url) {
+        lastReplacedUrl = url;
+        ctx.location.pathname = url;
+      }
+    },
+    document: { querySelector: () => mockRow },
+    openingPostNumber: () => 0
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(routeStart, routeEnd)}\n${scriptContent.slice(nativeStart, nativeEnd)}\n${scriptContent.slice(syncStart, syncEnd)}\nthis.topicRouteFromPath = topicRouteFromPath;\nthis.getTopicNativePath = getTopicNativePath;\nthis.syncTopicLastReadHref = syncTopicLastReadHref;\nthis.replaceTopicPostUrl = replaceTopicPostUrl;`,
+    ctx
+  );
+
+  // Juejin normal pin must resolve to /pin/<id>, never /t/pin/<id>
+  assert.strictEqual(ctx.getTopicNativePath(), "/pin/7582192341000000001");
+  ctx.syncTopicLastReadHref("7582192341000000001", 3);
+  assert.strictEqual(mockRow.getAttribute("href"), "/pin/7582192341000000001", "Juejin row href must not be rewritten to /t/");
+
+  // Juejin synthetic notification entry must resolve to open_url / notification, never /t/pin/juejin_notification_entry
+  ctx.chatState = { topicId: "juejin_notification_entry", slug: "pin", renderedFirstIdx: -1 };
+  assert.strictEqual(ctx.getTopicNativePath(), "https://juejin.cn/notification");
+  ctx.location.pathname = "/t/pin/juejin_notification_entry";
+  ctx.replaceTopicPostUrl("juejin_notification_entry", 1);
+  assert.strictEqual(ctx.location.pathname, "/t/pin/juejin_notification_entry", "replaceTopicPostUrl must skip synthetic notif entry");
+
+  // Zhihu question, answer & zhuanlan article
+  ctx.IS_JUEJIN = false;
+  ctx.IS_ZHIHU = true;
+  ctx.location = { pathname: "/question/6655443322", search: "", hash: "", hostname: "www.zhihu.com" };
+  ctx.chatState = { topicId: "6655443322", slug: "question", renderedFirstIdx: -1 };
+  assert.strictEqual(ctx.getTopicNativePath(), "/question/6655443322");
+
+  ctx.chatState = { topicId: "p_99887766", slug: "article", renderedFirstIdx: -1 };
+  assert.strictEqual(ctx.getTopicNativePath(), "https://zhuanlan.zhihu.com/p/99887766", "Zhihu article must switch to zhuanlan host to avoid www 404");
+
+  ctx.location = { pathname: "/question/6655443322/answer/11223344", search: "", hash: "", hostname: "www.zhihu.com" };
+  ctx.chatState = { topicId: "6655443322", slug: "question", renderedFirstIdx: -1 };
+  assert.strictEqual(ctx.getTopicNativePath(), "/question/6655443322/answer/11223344", "Zhihu answer view should preserve /question/:qid/answer/:aid");
+  ctx.replaceTopicPostUrl("6655443322", 1);
+  assert.strictEqual(ctx.location.pathname, "/question/6655443322/answer/11223344", "replaceTopicPostUrl must not strip active answer segment");
+
+  ctx.location = { pathname: "/waiting", search: "", hash: "", hostname: "www.zhihu.com" };
+  ctx.chatState = { topicId: null, slug: "", renderedFirstIdx: -1 };
+  assert.strictEqual(ctx.getTopicNativePath(), "/question/waiting", "Zhihu /waiting list must map to native /question/waiting");
+
+  // V2EX & Linux.do keep /t/:id and /t/:slug/:id/:post
+  ctx.IS_ZHIHU = false;
+  ctx.IS_V2EX = true;
+  ctx.chatState = { topicId: 102030, slug: "", renderedFirstIdx: -1 };
+  ctx.location = { pathname: "/t/102030", search: "", hash: "", hostname: "v2ex.com" };
+  assert.strictEqual(ctx.getTopicNativePath(), "/t/102030");
+
+  ctx.IS_V2EX = false;
+  ctx.IS_LINUXDO = true;
+  ctx.chatState = { topicId: 556677, slug: "my-topic", renderedFirstIdx: 0 };
+  ctx.openingPostNumber = () => 12;
+  ctx.location = { pathname: "/t/my-topic/556677/12", search: "", hash: "", hostname: "linux.do" };
+  assert.strictEqual(ctx.getTopicNativePath(), "/t/my-topic/556677/12");
+  void lastReplacedUrl;
+});

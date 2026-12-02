@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.98
+// @version      0.8.99
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -24739,7 +24739,14 @@ ${replySectionGuide}
             loadTopic(topicId);
           }
           if (window.history && history.pushState) {
-            const path = IS_V2EX ? `/t/${topicId}` : `/t/topic/${topicId}`;
+            let path = `/t/topic/${topicId}`;
+            if (IS_V2EX) {
+              path = `/t/${topicId}`;
+            } else if (IS_JUEJIN) {
+              path = `/pin/${topicId}`;
+            } else if (IS_ZHIHU) {
+              path = String(topicId).startsWith("p_") ? `/p/${String(topicId).slice(2)}` : `/question/${topicId}`;
+            }
             history.pushState(null, "", path);
           }
         }
@@ -25842,7 +25849,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.98";
+  const SCRIPT_VERSION = "0.8.99";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -41653,9 +41660,7 @@ ${replySectionGuide}
     }
     if (event.target.closest(".wecom-win-close")) {
       consumeClick(event);
-      try { sessionStorage.setItem(EXTERNAL_SESSION_KEY, "1"); } catch { /* ignore */ }
-      setViewMode("native");
-      location.reload();
+      openNativeTopicView();
       return true;
     }
     if (event.target.closest(".wecom-open-zhihu-web")) {
@@ -42940,11 +42945,66 @@ ${replySectionGuide}
   }
 
   function getTopicNativePath() {
-    const tid = chatState.topicId || topicIdFromPath(location.pathname);
+    const route = topicRouteFromPath(location.pathname);
+    const tid = chatState.topicId || route.topicId;
     if (IS_V2EX) {
       return tid ? `/t/${tid}` : (location.pathname || "/");
     }
-    const slug = chatState.slug || "topic";
+    if (IS_JUEJIN) {
+      const tidStr = String(tid || "").trim();
+      const matched = tidStr && typeof listState !== "undefined" && Array.isArray(listState.topics)
+        ? listState.topics.find((t) => String(t?.id || "") === tidStr)
+        : null;
+      if (tidStr === "juejin_notification_entry" || tidStr.startsWith("notif_") || matched?.item_type === 2) {
+        return matched?.open_url || "/notification";
+      }
+      if (tidStr && /^[0-9a-zA-Z_-]+$/.test(tidStr)) {
+        if (matched?.open_url && !String(matched.open_url).includes(`/pin/${tidStr}`)) {
+          return matched.open_url;
+        }
+        return `/pin/${tidStr}`;
+      }
+      const p = String(location.pathname || "/");
+      if (/^\/t\//.test(p)) return "/pins";
+      if (p === "/notifications") return "/notification";
+      return p || "/";
+    }
+    if (IS_ZHIHU) {
+      const tidStr = String(tid || "").trim();
+      if (tidStr.startsWith("notif_")) {
+        const matched = typeof listState !== "undefined" && Array.isArray(listState.topics)
+          ? listState.topics.find((t) => String(t?.id || "") === tidStr)
+          : null;
+        return matched?.open_url || "/notifications";
+      }
+      const routeMatchesTid = route.topicId && String(route.topicId) === tidStr;
+      const effectiveSlug = chatState.slug || (routeMatchesTid ? route.slug : "");
+      const isArt = tidStr.startsWith("p_") || effectiveSlug === "article";
+      const rawId = tidStr.startsWith("p_") ? tidStr.slice(2) : tidStr;
+      if (rawId && /^\d+$/.test(rawId)) {
+        const host = typeof location !== "undefined" ? String(location.hostname || "") : "";
+        if (isArt) {
+          return host === "zhuanlan.zhihu.com"
+            ? `/p/${rawId}`
+            : `https://zhuanlan.zhihu.com/p/${rawId}`;
+        }
+        if (effectiveSlug === "answer") {
+          return host === "www.zhihu.com"
+            ? `/answer/${rawId}`
+            : `https://www.zhihu.com/answer/${rawId}`;
+        }
+        const answerSuffix = routeMatchesTid && route.answerId ? `/answer/${route.answerId}` : "";
+        const qPath = `/question/${rawId}${answerSuffix}`;
+        return host === "www.zhihu.com"
+          ? qPath
+          : `https://www.zhihu.com${qPath}`;
+      }
+      const p = String(location.pathname || "/");
+      if (/^\/t\//.test(p)) return "/";
+      if (p === "/waiting") return "/question/waiting";
+      return p || "/";
+    }
+    const slug = (chatState.slug && !/[/?#\s]/.test(chatState.slug)) ? chatState.slug : "topic";
     const postNumber = chatState.renderedFirstIdx >= 0 ? openingPostNumber(tid, null) : 0;
     let target = tid ? `/t/${slug}/${tid}` : (location.pathname || "/");
     if (tid && postNumber > 1) {
@@ -48373,7 +48433,8 @@ ${replySectionGuide}
   }
 
   function rememberTopicPost(topicId, postNumber) {
-    const id = Number(topicId);
+    const useStringId = IS_JUEJIN || IS_ZHIHU;
+    const id = useStringId ? String(topicId || "").trim() : Number(topicId);
     const n = Number(postNumber) || 0;
     if (!id || n < 1) return;
     const map = readLastReadMap();
@@ -48389,7 +48450,7 @@ ${replySectionGuide}
     try {
       localStorage.setItem(LAST_READ_KEY, JSON.stringify(map));
     } catch { /* ignore quota */ }
-    const topic = listState.topics.find((item) => Number(item.id) === id);
+    const topic = listState.topics.find((item) => (useStringId ? String(item?.id || "") === id : Number(item.id) === id));
     if (topic) topic.last_read_post_number = n;
     syncTopicLastReadHref(id, n);
   }
@@ -48397,6 +48458,24 @@ ${replySectionGuide}
   function syncTopicLastReadHref(topicId, postNumber) {
     const row = document.querySelector(`.wecom-conv[data-topic-id="${topicId}"]:not(.is-notif)`);
     if (!row) return;
+    if (IS_JUEJIN) {
+      const tidStr = String(topicId || "").trim();
+      if (!tidStr || tidStr === "juejin_notification_entry" || tidStr.startsWith("notif_")) return;
+      const current = row.getAttribute("href") || "";
+      if (current.includes("/post/") || current.includes("/notification")) return;
+      const next = `/pin/${tidStr}`;
+      if (current !== next) row.setAttribute("href", next);
+      return;
+    }
+    if (IS_ZHIHU) {
+      const tidStr = String(topicId || "").trim();
+      if (!tidStr || tidStr.startsWith("notif_")) return;
+      const current = row.getAttribute("href") || "";
+      if (current.startsWith("/question/") || current.startsWith("/answer/") || current.startsWith("/p/")) return;
+      const next = tidStr.startsWith("p_") ? `/p/${tidStr.slice(2)}` : `/question/${tidStr}`;
+      if (current !== next) row.setAttribute("href", next);
+      return;
+    }
     if (IS_V2EX) {
       const floor = Math.max(0, postNumber - 1);
       const page = floor > 100 ? Math.floor((floor - 1) / 100) + 1 : 1;
@@ -48422,9 +48501,15 @@ ${replySectionGuide}
 
   function replaceTopicPostUrl(topicId, postNumber) {
     if (IS_ZHIHU) {
-      const isArt = String(topicId).startsWith("p_");
-      const rawId = isArt ? String(topicId).slice(2) : String(topicId);
-      const targetUrl = isArt ? `/p/${rawId}` : `/question/${rawId}`;
+      const tidStr = String(topicId || "").trim();
+      if (!tidStr || tidStr.startsWith("notif_")) return;
+      const route = topicRouteFromPath(location.pathname);
+      const routeMatchesTid = route.topicId && String(route.topicId) === tidStr;
+      const isArt = tidStr.startsWith("p_") || chatState.slug === "article";
+      const rawId = tidStr.startsWith("p_") ? tidStr.slice(2) : tidStr;
+      if (!isArt && location.pathname.startsWith(`/question/${rawId}/answer/`)) return;
+      const effectiveSlug = chatState.slug || (routeMatchesTid ? route.slug : "");
+      const targetUrl = isArt ? `/p/${rawId}` : (effectiveSlug === "answer" ? `/answer/${rawId}` : `/question/${rawId}`);
       if (location.pathname !== targetUrl) {
         suppressHistoryApply = true;
         try { history.replaceState(history.state, "", targetUrl); } catch { /* ignore */ }
@@ -48433,9 +48518,11 @@ ${replySectionGuide}
       return;
     }
     if (IS_JUEJIN) {
-      if (location.pathname !== `/pin/${topicId}`) {
+      const tidStr = String(topicId || "").trim();
+      if (!tidStr || tidStr === "juejin_notification_entry" || tidStr.startsWith("notif_")) return;
+      if (location.pathname !== `/pin/${tidStr}`) {
         suppressHistoryApply = true;
-        try { history.replaceState(history.state, "", `/pin/${topicId}`); } catch { /* ignore */ }
+        try { history.replaceState(history.state, "", `/pin/${tidStr}`); } catch { /* ignore */ }
         finally { suppressHistoryApply = false; }
       }
       return;
@@ -48698,6 +48785,7 @@ ${replySectionGuide}
     const sameTopic = isSameTopic(chatState.topicId, topicId);
     if (!sameTopic) {
       saveCurrentTopicReadingPosition();
+      chatState.slug = isSameTopic(routeAtStart.topicId, topicId) ? (routeAtStart.slug || "") : "";
       chatState.postsByNumber = new Map();
       chatState.topicData = null;
       chatState.isClosed = false;
