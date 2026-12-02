@@ -16627,3 +16627,18 @@ test("Test 214: taskbar favicon provides multi-size ICO and PNG with accurate MI
   assert.ok(makeFaviconBody.includes('type: "image/png"'), "PNG favicon link must use image/png MIME type");
   assert.ok(makeFaviconBody.includes('href: FAVICON_ICO_URI'), "shortcut icon must reference multi-resolution ICO URI");
 });
+
+test("Test 215: OP badge (.wecom-msg-op-badge) uses understated muted neutral styling without bright green highlight", () => {
+  const lightOpRule = scriptContent.match(/\.wecom-msg-op-badge \{[\s\S]*?\}/);
+  assert.ok(lightOpRule, "must define .wecom-msg-op-badge CSS rule");
+  assert.ok(!lightOpRule[0].includes("#07C160"), "light OP badge must not use bright green text");
+  assert.ok(lightOpRule[0].includes("border: none;"), "light OP badge must omit border outline");
+  assert.ok(lightOpRule[0].includes("var(--wc-text-3"), "light OP badge must use muted neutral text color");
+
+  const darkOpRule = scriptContent.match(
+    /html\.wecom-dark \.wecom-msg-op-badge,\s*html\.\$\{ROOT_CLASS\}\.wecom-dark \.wecom-msg-op-badge \{[\s\S]*?\}/
+  );
+  assert.ok(darkOpRule, "must define dark mode .wecom-msg-op-badge CSS rule");
+  assert.ok(!darkOpRule[0].includes("#38D980"), "dark OP badge must not use bright green text");
+  assert.ok(darkOpRule[0].includes("border: none;"), "dark OP badge must omit border outline");
+});
