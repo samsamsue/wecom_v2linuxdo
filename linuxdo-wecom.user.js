@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.82
+// @version      0.8.83
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -5791,14 +5791,7 @@
       margin-top: 6px;
       padding-top: 4px;
       padding-left: 6px;
-      border-left: 1px solid rgba(0, 0, 0, 0.12) !important;
       position: relative;
-      transition: border-left-color 0.16s ease;
-    }
-    /* 楼层线高光防止冒泡：仅高亮最内层直接处于 hover/focus 的连线 */
-    .wecom-reply-children:hover:not(:has(.wecom-reply-children:hover)),
-    .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)) {
-      border-left-color: var(--wc-accent) !important;
     }
     /* 气泡内的子回复样式 */
     .wecom-reply-children .wecom-msg {
@@ -5959,7 +5952,7 @@
       --wc-branch-default: #B9C1CB;
       --wc-branch-color: var(--wc-branch-default);
       padding-left: 16px !important;
-      border-left-color: transparent !important;
+      border-left: none !important;
     }
     html:not(.wecom-thread-style-reddit) .wecom-msg-me .wecom-reply-children {
       --wc-branch-default: color-mix(in srgb, var(--wc-bubble-me, #C9E7FF) 72%, #1F2329);
@@ -5970,7 +5963,7 @@
     html:not(.wecom-thread-style-reddit) .wecom-msg:hover:not(:has(.wecom-reply-children .wecom-msg:hover)) > .wecom-msg-content > .wecom-msg-bubble > .wecom-reply-children,
     html:not(.wecom-thread-style-reddit) .wecom-msg:focus-within:not(:has(.wecom-reply-children .wecom-msg:focus-within)) > .wecom-msg-content > .wecom-msg-bubble > .wecom-reply-children {
       --wc-branch-color: var(--wc-accent, #267EF0);
-      border-left-color: transparent !important;
+      border-left: none !important;
     }
     html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node,
     html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg,
@@ -16906,29 +16899,22 @@
       background: rgba(67, 137, 245, 0.2);
       color: #70a5f9;
     }
-    html.${ROOT_CLASS}.wecom-dark .wecom-reply-children {
-      border-left-color: rgba(255, 255, 255, 0.13) !important;
-    }
     html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children,
     html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-reply-children {
       --wc-branch-default: #4F5663;
       --wc-branch-color: var(--wc-branch-default);
-      border-left-color: transparent !important;
+      border-left: none !important;
     }
     html:not(.wecom-thread-style-reddit).wecom-dark .wecom-msg-me .wecom-reply-children,
     html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-msg-me .wecom-reply-children {
       --wc-branch-default: #4BA86A;
-    }
-    html.${ROOT_CLASS}.wecom-dark .wecom-reply-children:hover:not(:has(.wecom-reply-children:hover)),
-    html.${ROOT_CLASS}.wecom-dark .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)) {
-      border-left-color: var(--wc-accent) !important;
     }
     html:not(.wecom-thread-style-reddit).wecom-dark .wecom-msg:hover:not(:has(.wecom-reply-children .wecom-msg:hover)) > .wecom-msg-content > .wecom-msg-bubble > .wecom-reply-children,
     html:not(.wecom-thread-style-reddit).wecom-dark .wecom-msg:focus-within:not(:has(.wecom-reply-children .wecom-msg:focus-within)) > .wecom-msg-content > .wecom-msg-bubble > .wecom-reply-children,
     html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-msg:hover:not(:has(.wecom-reply-children .wecom-msg:hover)) > .wecom-msg-content > .wecom-msg-bubble > .wecom-reply-children,
     html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-msg:focus-within:not(:has(.wecom-reply-children .wecom-msg:focus-within)) > .wecom-msg-content > .wecom-msg-bubble > .wecom-reply-children {
       --wc-branch-color: var(--wc-accent, #4096ff);
-      border-left-color: transparent !important;
+      border-left: none !important;
     }
     html.${ROOT_CLASS}.wecom-dark .wecom-reply-children .wecom-msg-name {
       color: #9aa0a6 !important;
@@ -25799,7 +25785,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.82";
+  const SCRIPT_VERSION = "0.8.83";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";

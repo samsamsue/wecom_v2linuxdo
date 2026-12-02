@@ -16202,14 +16202,15 @@ test("Test 206: Embedded bubble thread replies draw crisp opaque 1px curved tree
     "bubble-embedded vertical trunk line must start below straight ::before segment and terminate cleanly at bottom: 0 before last child"
   );
 
-  // 2. Opaque dark mode and downward-only non-bubbling hover isolation support (highlight hovered message's outgoing child branches, not parent/siblings)
+  // 2. Opaque dark mode, no stray container border-left, and downward-only non-bubbling hover isolation
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children,") &&
     userContent.includes("--wc-branch-default: #4F5663;") &&
+    userContent.includes("border-left: none !important;") &&
     userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-msg:hover:not(:has(.wecom-reply-children .wecom-msg:hover)) > .wecom-msg-content > .wecom-msg-bubble > .wecom-reply-children,") &&
     userContent.includes("--wc-branch-color: var(--wc-accent, #267EF0);") &&
-    !userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children:hover"),
-    "bubble-embedded branch connectors must support opaque dark mode and highlight only direct outgoing child branches of the hovered message"
+    !userContent.includes(".wecom-reply-children:hover:not(:has(.wecom-reply-children:hover))"),
+    "bubble-embedded branch connectors must omit legacy container border-left hover rules and highlight only outgoing child branches"
   );
 });
 
