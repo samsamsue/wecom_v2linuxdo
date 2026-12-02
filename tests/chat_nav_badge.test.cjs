@@ -16764,3 +16764,31 @@ test("Test 217: Zhihu list pagination clears loading status after appending, ter
     "Tier 3 creators rank hot fallback must paginate rankOffset instead of repeating offset=0"
   );
 });
+
+test("Test 218: Zhihu client discovery removes arbitrary function wrapping and pagination enforces fast AbortController failover", () => {
+  const clientFn = scriptContent.slice(
+    scriptContent.indexOf("function getZhihuInternalClient()"),
+    scriptContent.indexOf("function isZhihuQuestionPage", scriptContent.indexOf("function getZhihuInternalClient()")) > 0
+      ? scriptContent.indexOf("function isZhihuQuestionPage", scriptContent.indexOf("function getZhihuInternalClient()"))
+      : scriptContent.indexOf("if (IS_ZHIHU && typeof window !== \"undefined\")")
+  );
+  assert.ok(
+    !clientFn.includes('Tier 1c: Wrap any request function'),
+    "getZhihuInternalClient must not wrap arbitrary webpack functions into fake HTTP clients"
+  );
+
+  const zhihuApiFn = scriptContent.slice(
+    scriptContent.indexOf("async function zhihuApi("),
+    scriptContent.indexOf("function formatZhihuCookedContent(", scriptContent.indexOf("async function zhihuApi("))
+  );
+  assert.ok(
+    zhihuApiFn.includes("new AbortController()") && zhihuApiFn.includes("!options.skipInternalClient"),
+    "zhihuApi must abort stalled requests via AbortController and honor skipInternalClient"
+  );
+
+  assert.ok(
+    scriptContent.includes("zhihuRecommendNextUrl = String(resData.paging.next)") &&
+    scriptContent.includes("if (!zhihuHotListSupplemented && zhihuRecommendPool.length <= offset + 10)"),
+    "fetchZhihuRecommendList must follow paging.next and avoid repeatedly re-fetching /hot HTML every page"
+  );
+});

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.92
+// @version      0.8.93
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -220,6 +220,8 @@
   }
 
   let zhihuInternalClient = null;
+  let zhihuRecommendNextUrl = "";
+  let zhihuHotListSupplemented = false;
 
   function getZhihuInternalClient() {
     if (zhihuInternalClient && typeof zhihuInternalClient.get === "function") return zhihuInternalClient;
@@ -235,14 +237,14 @@
       } catch (_) {}
       if (!wpRequire) return null;
 
-      // Tier 1a: Check loaded modules in wpRequire.c for any client with .get
+      // Tier 1a: Check loaded modules in wpRequire.c for an Axios/HTTP client instance
       if (wpRequire.c) {
         for (const id in wpRequire.c) {
           const exp = wpRequire.c[id]?.exports;
           if (!exp) continue;
           const candidates = [exp, exp.default, exp.client, exp.request, exp.api, exp.axios].filter(Boolean);
           for (const cand of candidates) {
-            if (cand && typeof cand.get === "function" && (cand.interceptors || cand.defaults || typeof cand.request === "function")) {
+            if (cand && typeof cand.get === "function" && typeof cand.post === "function" && (cand.interceptors || cand.defaults || typeof cand.request === "function")) {
               zhihuInternalClient = cand;
               return cand;
             }
@@ -259,32 +261,12 @@
               const mod = wpRequire(id);
               const candidates = [mod, mod?.default, mod?.client, mod?.request, mod?.api, mod?.axios].filter(Boolean);
               for (const cand of candidates) {
-                if (cand && typeof cand.get === "function") {
+                if (cand && typeof cand.get === "function" && (cand.interceptors || cand.defaults || typeof cand.request === "function")) {
                   zhihuInternalClient = cand;
                   return cand;
                 }
               }
             } catch (_) {}
-          }
-        }
-      }
-
-      // Tier 1c: Wrap any request function that doesn't have .get method directly
-      if (wpRequire.c) {
-        for (const id in wpRequire.c) {
-          const exp = wpRequire.c[id]?.exports;
-          if (!exp) continue;
-          const candidates = [exp, exp.default, exp.client, exp.request, exp.api, exp.axios].filter(Boolean);
-          for (const cand of candidates) {
-            if (typeof cand === "function" && typeof cand.get !== "function") {
-              const wrapped = {
-                get: (url, opts) => cand(url, { ...(opts || {}), method: "GET" }),
-                post: (url, data, opts) => cand(url, { ...(opts || {}), method: "POST", body: data }),
-                request: cand
-              };
-              zhihuInternalClient = wrapped;
-              return wrapped;
-            }
           }
         }
       }
@@ -316,6 +298,9 @@
             if (url && (url.includes("/api/v3/feed/topstory/recommend") || url.includes("/feed/topstory/hot-lists") || url.includes("/feed/topstory") || url.includes("/creators/rank/hot"))) {
               const clone = resp.clone();
               clone.json().then((json) => {
+                if (url.includes("/api/v3/feed/topstory/recommend") && json?.paging?.next && !json?.paging?.is_end) {
+                  zhihuRecommendNextUrl = String(json.paging.next);
+                }
                 if (Array.isArray(json?.data) && json.data.length > 0) {
                   zhihuCapturedFeedPool.push(...json.data);
                 }
@@ -405,6 +390,9 @@
               const url = this.__url || "";
               if (url && (url.includes("/api/v3/feed/topstory/recommend") || url.includes("/feed/topstory/hot-lists") || url.includes("/feed/topstory") || url.includes("/creators/rank/hot"))) {
                 const json = JSON.parse(this.responseText);
+                if (url.includes("/api/v3/feed/topstory/recommend") && json?.paging?.next && !json?.paging?.is_end) {
+                  zhihuRecommendNextUrl = String(json.paging.next);
+                }
                 if (Array.isArray(json?.data) && json.data.length > 0) {
                   zhihuCapturedFeedPool.push(...json.data);
                 }
@@ -25859,7 +25847,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.92";
+  const SCRIPT_VERSION = "0.8.93";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -29397,35 +29385,61 @@ ${replySectionGuide}
   }
 
   async function zhihuApi(endpoint, options = {}) {
+    const timeoutMs = Number(options.timeoutMs) || 6000;
     const isGet = !options.method || options.method.toUpperCase() === "GET";
-    if (isGet && !options.body) {
+    if (isGet && !options.body && !options.skipInternalClient) {
       try {
         const client = getZhihuInternalClient();
         if (client && typeof client.get === "function") {
-          const resp = await client.get(endpoint, options);
-          if (resp != null) {
+          const resp = await withTimeout(
+            (async () => {
+              const resp = await client.get(endpoint, options);
+              return resp;
+            })(),
+            Math.min(timeoutMs, 4000),
+            "Zhihu internal client timeout"
+          );
+          if (resp != null && typeof resp === "object") {
             if (resp.data != null && typeof resp.data === "object" && !Array.isArray(resp.data) && (resp.status != null || resp.headers != null || resp.config != null)) {
               return resp.data;
             }
-            return resp?.data?.data != null ? resp.data : (resp?.data || resp);
+            const candidate = resp?.data?.data != null ? resp.data : (resp?.data || resp);
+            if (candidate && (Array.isArray(candidate) || candidate.data != null || candidate.paging != null || candidate.id != null)) {
+              return candidate;
+            }
           }
         }
       } catch (_) {}
     }
     const url = endpoint.startsWith("http") ? endpoint : `https://www.zhihu.com${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
-    const opts = {
-      method: "GET",
-      credentials: "include",
-      headers: {
-        Accept: "application/json",
-        ...(zhihuLastSignedHeaders || {}),
-        ...(options.headers || {})
-      },
-      ...options
-    };
-    const resp = await fetch(url, opts);
-    if (!resp.ok) throw new Error(`Zhihu API HTTP ${resp.status}`);
-    return resp.json();
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const onCallerAbort = () => controller?.abort();
+    if (options.signal && controller) {
+      if (options.signal.aborted) controller.abort();
+      else options.signal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const opts = {
+        method: "GET",
+        credentials: "include",
+        headers: {
+          Accept: "application/json",
+          ...(zhihuLastSignedHeaders || {}),
+          ...(options.headers || {})
+        },
+        ...options,
+        signal: controller ? controller.signal : options.signal
+      };
+      const resp = await fetch(url, opts);
+      if (!resp.ok) throw new Error(`Zhihu API HTTP ${resp.status}`);
+      return await resp.json();
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (options.signal && controller) {
+        options.signal.removeEventListener("abort", onCallerAbort);
+      }
+    }
   }
 
   function formatZhihuCookedContent(html) {
@@ -29856,8 +29870,15 @@ ${replySectionGuide}
 
   let lastZhihuWafTriggered = false;
 
-  async function fetchZhihuPageDoc(path, signal) {
+  async function fetchZhihuPageDoc(path, signal, timeoutMs = 6000) {
     const url = path.startsWith("http") ? path : `https://www.zhihu.com${path.startsWith("/") ? "" : "/"}${path}`;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const onCallerAbort = () => controller?.abort();
+    if (signal && controller) {
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
       const resp = await fetch(url, {
         method: "GET",
@@ -29865,7 +29886,7 @@ ${replySectionGuide}
         headers: {
           Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
         },
-        signal
+        signal: controller ? controller.signal : signal
       });
       const text = await resp.text();
       if (resp.status === 403 || text.includes("zse-ck") || text.includes("unhuman") || text.includes("liukanshan-error")) {
@@ -29881,6 +29902,11 @@ ${replySectionGuide}
         lastZhihuWafTriggered = true;
       }
       throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (signal && controller) {
+        signal.removeEventListener("abort", onCallerAbort);
+      }
     }
   }
 
@@ -30241,17 +30267,27 @@ ${replySectionGuide}
   const zhihuRecommendSeen = new Set();
   let zhihuCreatorDomainOffset = 0;
 
+  function pushUniqueRecommendTopics(items) {
+    let added = 0;
+    for (const t of items) {
+      if (t && t.id && !zhihuRecommendSeen.has(String(t.id))) {
+        zhihuRecommendSeen.add(String(t.id));
+        zhihuRecommendPool.push(t);
+        added++;
+      }
+    }
+    return added;
+  }
+
   async function fetchZhihuRecommendList(offset = 0) {
     if (zhihuRecommendPool.length === 0) {
       const initial = getZhihuInitialData();
       const initialTopics = extractZhihuRecommendTopicsFromInitial(initial);
       const domTopics = extractZhihuTopicsFromDom(document);
-      [...initialTopics, ...domTopics, ...zhihuCapturedFeedPool.map(mapZhihuRecommendItemToTopic)].forEach((t) => {
-        if (t && t.id && !zhihuRecommendSeen.has(String(t.id))) {
-          zhihuRecommendSeen.add(String(t.id));
-          zhihuRecommendPool.push(t);
-        }
-      });
+      pushUniqueRecommendTopics([...initialTopics, ...domTopics]);
+    }
+    if (zhihuCapturedFeedPool.length > 0) {
+      pushUniqueRecommendTopics(zhihuCapturedFeedPool.map(mapZhihuRecommendItemToTopic));
     }
 
     // Fast path: if pool already has enough items for this offset, return immediately without network latency
@@ -30260,32 +30296,42 @@ ${replySectionGuide}
     }
 
     const client = getZhihuInternalClient();
+    const recommendUrl = zhihuRecommendNextUrl || `/api/v3/feed/topstory/recommend?limit=20&action=down&desktop=true`;
+    let tier1Added = 0;
+    let clientUsable = Boolean(client);
 
-    // Tier 1: Zhihu internal signed Axios client for feed recommend (~150ms)
+    // Tier 1: Zhihu internal signed Axios client for feed recommend (~150ms), with 4s fail-fast
     if (client) {
       try {
-        const resp = await client.get(`/api/v3/feed/topstory/recommend?limit=20&action=down&desktop=true`);
+        const resp = await withTimeout(
+          (async () => {
+            if (zhihuRecommendNextUrl) {
+              return await client.get(zhihuRecommendNextUrl);
+            }
+            return await client.get(`/api/v3/feed/topstory/recommend?limit=20&action=down&desktop=true`);
+          })(),
+          4000,
+          null
+        );
         const resData = resp?.data?.data != null ? resp.data : (resp?.data || resp);
+        if (resData?.paging?.next && !resData?.paging?.is_end) {
+          zhihuRecommendNextUrl = String(resData.paging.next);
+        }
         const rawFeed = Array.isArray(resData?.data) ? resData.data : (Array.isArray(resData) ? resData : []);
-        rawFeed.forEach((item, i) => {
-          const mapped = mapZhihuRecommendItemToTopic(item, i);
-          if (mapped && mapped.id && !zhihuRecommendSeen.has(String(mapped.id))) {
-            zhihuRecommendSeen.add(String(mapped.id));
-            zhihuRecommendPool.push(mapped);
-          }
-        });
-      } catch (_) {}
-    } else {
+        tier1Added = pushUniqueRecommendTopics(rawFeed.map((item, i) => mapZhihuRecommendItemToTopic(item, i)));
+        if (tier1Added === 0) clientUsable = false;
+      } catch (_) {
+        clientUsable = false;
+      }
+    }
+    if (tier1Added === 0) {
       try {
-        const apiResp = await zhihuApi(`/api/v3/feed/topstory/recommend?limit=20&action=down&desktop=true`);
+        const apiResp = await zhihuApi(recommendUrl, { timeoutMs: 4000, skipInternalClient: true });
+        if (apiResp?.paging?.next && !apiResp?.paging?.is_end) {
+          zhihuRecommendNextUrl = String(apiResp.paging.next);
+        }
         const rawFeed = Array.isArray(apiResp?.data) ? apiResp.data : [];
-        rawFeed.forEach((item, i) => {
-          const mapped = mapZhihuRecommendItemToTopic(item, i);
-          if (mapped && mapped.id && !zhihuRecommendSeen.has(String(mapped.id))) {
-            zhihuRecommendSeen.add(String(mapped.id));
-            zhihuRecommendPool.push(mapped);
-          }
-        });
+        pushUniqueRecommendTopics(rawFeed.map((item, i) => mapZhihuRecommendItemToTopic(item, i)));
       } catch (_) {}
     }
 
@@ -30293,16 +30339,12 @@ ${replySectionGuide}
       return zhihuRecommendPool.slice(offset, offset + 20);
     }
 
-    // Tier 2: Hot list (Rich cover thumbnails & real discussion metrics)
-    if (zhihuRecommendPool.length <= offset + 10) {
+    // Tier 2: Hot list supplement (run once per pool reset so we don't re-fetch /hot HTML every page)
+    if (!zhihuHotListSupplemented && zhihuRecommendPool.length <= offset + 10) {
+      zhihuHotListSupplemented = true;
       try {
-        const hot = await fetchZhihuHotList();
-        hot.forEach((t) => {
-          if (t && t.id && !zhihuRecommendSeen.has(String(t.id))) {
-            zhihuRecommendSeen.add(String(t.id));
-            zhihuRecommendPool.push(t);
-          }
-        });
+        const hot = await withTimeout(fetchZhihuHotList(), 4000, "hot timeout");
+        if (Array.isArray(hot)) pushUniqueRecommendTopics(hot);
       } catch (_) {}
     }
 
@@ -30310,35 +30352,29 @@ ${replySectionGuide}
       return zhihuRecommendPool.slice(offset, offset + 20);
     }
 
-    // Tier 3: Creators rank hot API (targeted domain and progressive offset)
+    // Tier 3: Creators rank hot API (targeted domain and progressive offset, 4s timeout)
     if (zhihuRecommendPool.length <= offset + 10) {
       try {
         const domainIndex = Math.floor(offset / 20);
         const domain = domainIndex % 9;
         const rankOffset = Math.floor(domainIndex / 9) * 30;
         let rankResp = null;
-        if (client && typeof client.get === "function") {
+        if (clientUsable && client && typeof client.get === "function") {
           try {
             const p = client.get(`/api/v4/creators/rank/hot?domain=${domain}&limit=30&offset=${rankOffset}`);
-            const r = p && typeof p.then === "function" ? await p : p;
+            const r = p && typeof p.then === "function" ? await withTimeout(p, 4000, "rank timeout") : p;
             rankResp = r?.data || r;
           } catch (_) {}
         }
         if (!rankResp) {
           try {
-            rankResp = await zhihuApi(`/api/v4/creators/rank/hot?domain=${domain}&limit=30&offset=${rankOffset}`);
+            rankResp = await zhihuApi(`/api/v4/creators/rank/hot?domain=${domain}&limit=30&offset=${rankOffset}`, { timeoutMs: 4000, skipInternalClient: true });
           } catch (_) {
             rankResp = null;
           }
         }
         const items = rankResp?.data || [];
-        items.forEach((item, i) => {
-          const mapped = mapZhihuCreatorHotItemToTopic(item, i);
-          if (mapped && mapped.id && !zhihuRecommendSeen.has(String(mapped.id))) {
-            zhihuRecommendSeen.add(String(mapped.id));
-            zhihuRecommendPool.push(mapped);
-          }
-        });
+        pushUniqueRecommendTopics(items.map((item, i) => mapZhihuCreatorHotItemToTopic(item, i)));
       } catch (_) {}
     }
 
@@ -30349,16 +30385,13 @@ ${replySectionGuide}
     // Tier 4: Quick non-blocking trigger and check DOM / captured pool
     triggerZhihuNativeFeedScroll();
     const freshDom = extractZhihuTopicsFromDom(document);
-    [...freshDom, ...zhihuCapturedFeedPool.map(mapZhihuRecommendItemToTopic)].forEach((t) => {
-      if (t && t.id && !zhihuRecommendSeen.has(String(t.id))) {
-        zhihuRecommendSeen.add(String(t.id));
-        zhihuRecommendPool.push(t);
-      }
-    });
+    pushUniqueRecommendTopics([...freshDom, ...zhihuCapturedFeedPool.map(mapZhihuRecommendItemToTopic)]);
 
     if (zhihuRecommendPool.length === 0 && offset === 0) {
-      const hotFallback = await fetchZhihuHotList();
-      if (hotFallback.length > 0) return hotFallback.slice(0, 20);
+      try {
+        const hotFallback = await withTimeout(fetchZhihuHotList(), 4000, "hot fallback timeout");
+        if (Array.isArray(hotFallback) && hotFallback.length > 0) return hotFallback.slice(0, 20);
+      } catch (_) {}
     }
 
     return zhihuRecommendPool.slice(offset, offset + 20);
@@ -30986,6 +31019,8 @@ ${replySectionGuide}
         zhihuRecommendPool.length = 0;
         zhihuRecommendSeen.clear();
         zhihuCreatorDomainOffset = 0;
+        zhihuRecommendNextUrl = "";
+        zhihuHotListSupplemented = false;
       }
 
       if (isNotif) {
@@ -38133,7 +38168,7 @@ ${replySectionGuide}
       }
       try {
         const offset = listState.zhihuOffset || listState.topics.length || 0;
-        let freshRaw = await withTimeout(fetchZhihuRecommendList(offset), 12000, "知乎列表加载超时");
+        let freshRaw = await withTimeout(fetchZhihuRecommendList(offset), 8000, "知乎列表加载超时");
         if (requestSerial !== listState.requestSerial) return;
         const existing = new Set(listState.topics.map((t) => String(t.id)));
         let fresh = (Array.isArray(freshRaw) ? freshRaw : []).filter((t) => t && !existing.has(String(t.id)));
@@ -38141,7 +38176,7 @@ ${replySectionGuide}
         // If current slice was already in existing topics, auto-advance to next batch
         if (fresh.length === 0 && freshRaw.length > 0) {
           const nextOffset = offset + freshRaw.length;
-          const nextRaw = await withTimeout(fetchZhihuRecommendList(nextOffset), 12000, "知乎列表加载超时");
+          const nextRaw = await withTimeout(fetchZhihuRecommendList(nextOffset), 8000, "知乎列表加载超时");
           if (requestSerial !== listState.requestSerial) return;
           const nextFresh = (Array.isArray(nextRaw) ? nextRaw : []).filter((t) => t && !existing.has(String(t.id)));
           if (nextFresh.length > 0) {
