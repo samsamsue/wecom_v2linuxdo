@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.94
+// @version      0.8.95
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25847,7 +25847,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.94";
+  const SCRIPT_VERSION = "0.8.95";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -29112,41 +29112,47 @@ ${replySectionGuide}
 
   function mapJuejinMessageToTopic(msg, idx = 0) {
     if (!msg) return null;
-    const uInfo = msg.user_info || msg.author_info || msg.from_user || msg.user || {};
-    const username = uInfo.user_name || uInfo.name || "掘友";
+    const uInfo = msg.src_info || msg.user_info || msg.author_info || msg.from_user || msg.user || {};
+    const username = uInfo.user_name || uInfo.name || (Number(msg.message_type) === 4 ? "掘金系统" : "掘友");
     const avatar = uInfo.avatar_large || uInfo.avatar || "";
     const userId = uInfo.user_id ? String(uInfo.user_id) : "";
 
     let notifType = "reply";
     let notifLabel = "回复";
+    const msgTypeNum = Number(msg.message_type);
     const actionType = String(msg.action_type || msg.message_type || msg.type || "").toLowerCase();
-    const actionDesc = String(msg.action_desc || msg.title || msg.content || "");
-    if (actionType.includes("digg") || actionType.includes("like") || actionDesc.includes("赞")) {
+    const actionDesc = String(msg.action_desc || msg.title || msg.content || msg.ext?.content || msg.system_msg?.content || "");
+    if (msgTypeNum === 3 || actionType.includes("digg") || actionType.includes("like") || actionDesc.includes("赞")) {
       notifType = "thank";
       notifLabel = "点赞";
-    } else if (actionType.includes("follow") || actionDesc.includes("关注")) {
+    } else if (msgTypeNum === 2 || actionType.includes("follow") || actionDesc.includes("关注")) {
       notifType = "mention";
       notifLabel = "关注";
     } else if (actionType.includes("collect") || actionDesc.includes("收藏")) {
       notifType = "fav";
       notifLabel = "收藏";
-    } else if (actionType.includes("system") || actionDesc.includes("系统")) {
+    } else if (msgTypeNum === 4 || msgTypeNum === 7 || actionType.includes("system") || actionDesc.includes("系统")) {
       notifType = "system";
       notifLabel = "系统";
     }
 
-    const targetInfo = msg.target_info || msg.short_msg_info || msg.item_info || msg.pin_info || {};
-    const rawTargetId = targetInfo.item_id || targetInfo.msg_id || targetInfo.id || msg.item_id || msg.msg_id || msg.target_id;
-    const topicId = rawTargetId ? String(rawTargetId) : (msg.message_id || msg.id ? `notif_${msg.message_id || msg.id}` : `notif_${idx}_${Date.now()}`);
+    const targetInfo = msg.dst_info || msg.target_info || msg.short_msg_info || msg.item_info || msg.pin_info || msg.article_info || {};
+    const itemType = Number(targetInfo.item_type ?? msg.item_type ?? (msg.article_info || targetInfo.article_id ? 2 : (msg.short_msg_info || msg.pin_info || targetInfo.msg_id ? 4 : 0)));
+    const rawTargetId = targetInfo.msg_id || targetInfo.article_id || targetInfo.item_id || targetInfo.id || msg.item_id || msg.msg_id || msg.target_id;
+    const isPinTarget = Boolean(rawTargetId && (itemType === 4 || (!itemType && notifType !== "system" && notifType !== "mention" && !targetInfo.article_id && !msg.article_info)));
+    const isArticleTarget = Boolean(rawTargetId && (itemType === 2 || targetInfo.article_id || msg.article_info));
+    const topicId = isPinTarget
+      ? String(rawTargetId)
+      : (msg.message_id || msg.id ? `notif_${msg.message_id || msg.id}` : `notif_${idx}_${Date.now()}`);
 
     const ctime = Number(msg.ctime || msg.created_at || msg.create_time || Date.now() / 1000);
     const timeIso = new Date(ctime > 1e11 ? ctime : ctime * 1000).toISOString();
 
-    const targetTitle = targetInfo.content || targetInfo.title || "你的沸点动态";
-    const msgContent = msg.content || msg.message_content || msg.reply_content || "";
+    const targetTitle = targetInfo.content || targetInfo.title || msg.title || (notifType === "system" ? "系统通知" : "你的动态");
+    const msgContent = msg.content || msg.message_content || msg.reply_content || msg.ext?.content || msg.system_msg?.content || "";
     let notificationText = "";
     if (msgContent) {
-      notificationText = `${username}: ${msgContent}`;
+      notificationText = username ? `${username}: ${msgContent}` : msgContent;
     } else if (notifType === "thank") {
       notificationText = `❤️ ${username} 赞了你的内容`;
     } else if (notifType === "mention") {
@@ -29157,8 +29163,13 @@ ${replySectionGuide}
       notificationText = actionDesc || `${username} 与你互动`;
     }
 
+    const defaultOpenUrl = isPinTarget
+      ? `https://juejin.cn/pin/${rawTargetId}`
+      : (isArticleTarget ? `https://juejin.cn/post/${rawTargetId}` : (targetInfo.url || msg.url || msg.link || "https://juejin.cn/notification"));
+
     return {
       id: topicId,
+      item_type: itemType,
       dedup_key: String(msg.message_id || msg.id || topicId),
       title: targetTitle ? (targetTitle.length > 40 ? targetTitle.slice(0, 40) + "…" : targetTitle) : `通知 #${topicId}`,
       posts_count: 1,
@@ -29171,9 +29182,9 @@ ${replySectionGuide}
       node_name: "通知",
       notif_type: notifType,
       notif_label: notifLabel,
-      v2ex_avatar: avatar,
+      v2ex_avatar: avatar || (notifType === "system" ? FAVICON_URI : ""),
       notification_text: notificationText,
-      open_url: targetInfo.msg_id ? `https://juejin.cn/pin/${targetInfo.msg_id}` : (rawTargetId ? `https://juejin.cn/pin/${rawTargetId}` : "https://juejin.cn/notification")
+      open_url: defaultOpenUrl
     };
   }
 
@@ -29285,12 +29296,16 @@ ${replySectionGuide}
       }
     }
 
-    // 2. 优先调用掘金新版消息列表 API（按评论/点赞/关注/系统类型拉取并合并）
+    // 2. 优先调用掘金新版消息列表 API（POST JSON：按评论/关注/赞收藏/系统/其它类型拉取并合并）
     try {
-      const encodedCursor = encodeURIComponent(cursor || "0");
       const typeResults = await Promise.allSettled(
-        [1, 3, 2, 4].map((msgType) =>
-          juejinApi(`/interact_api/v1/message/get_message?cursor=${encodedCursor}&limit=20&message_type=${msgType}&spider=0`)
+        [1, 2, 3, 4, 7].map((msgType) =>
+          juejinApi("/interact_api/v1/message/get_message", {
+            cursor: String(cursor || "0"),
+            limit: 20,
+            message_type: msgType,
+            aid: 2608
+          })
         )
       );
       const merged = [];
@@ -29372,7 +29387,7 @@ ${replySectionGuide}
           node_name: "通知",
           notif_type: "reply",
           notif_label: "未读",
-          v2ex_avatar: "https://lf3-cdn-tos.bytescm.com/obj/static/xitu_juejin_web/6c61ae65fc70415b522a0f19b5dda156.svg",
+          v2ex_avatar: FAVICON_URI,
           notification_text: `点击在原站查看全部 ${totalCount} 条未读通知 ↗`,
           created_at: new Date().toISOString(),
           bumped_at: new Date().toISOString(),
@@ -29409,17 +29424,22 @@ ${replySectionGuide}
       listState.juejinCursor = res.cursor;
       listState.juejinHasMore = res.hasMore;
       listState.moreUrl = res.hasMore ? `juejin_cursor_${res.cursor}` : null;
+      listState.loading = false;
       renderListRows();
       syncRail();
       listState.loadedApiPath = apiPath;
     } catch (error) {
       if (requestSerial !== listState.requestSerial) return;
+      listState.loading = false;
       console.error("[juejin-wecom] list load failed", error);
       const body = document.querySelector(".wecom-list-body");
       const isNotif = apiPath.startsWith("/notification");
       if (body) body.innerHTML = `<div class="wecom-list-status">${isNotif ? "通知加载失败：" : "掘金沸点加载失败："}${escapeHtml(error.message)}</div>`;
     } finally {
-      if (requestSerial === listState.requestSerial) listState.loading = false;
+      if (requestSerial === listState.requestSerial) {
+        listState.loading = false;
+        syncListStatusIfStuckLoading();
+      }
     }
   }
 
@@ -31132,17 +31152,22 @@ ${replySectionGuide}
           listState.topics = [];
         }
       }
+      if (requestSerial === listState.requestSerial) listState.loading = false;
       renderListRows();
       syncRail();
     } catch (error) {
       if (requestSerial !== listState.requestSerial) return;
+      listState.loading = false;
       console.error("[zhihu-wecom] list load failed", error);
       if (body) {
         const errorMsg = error instanceof Error ? error.message : String(error);
         body.innerHTML = `<div class="wecom-list-status is-clickable">知乎列表加载失败：${escapeHtml(errorMsg)}，点击重试</div>`;
       }
     } finally {
-      if (requestSerial === listState.requestSerial) listState.loading = false;
+      if (requestSerial === listState.requestSerial) {
+        listState.loading = false;
+        syncListStatusIfStuckLoading();
+      }
     }
   }
 
@@ -37094,10 +37119,15 @@ ${replySectionGuide}
         }
         const rawTopicId = conv.dataset.topicId || topicIdFromPath(href);
         const topicId = (IS_JUEJIN || IS_ZHIHU) ? String(rawTopicId || "") : Number(rawTopicId);
-        if (IS_JUEJIN && String(topicId).startsWith("notif_")) {
+        if (IS_JUEJIN) {
           const matched = listState.topics.find((t) => String(t.id) === String(topicId));
-          if (matched?.open_url) {
-            window.open(matched.open_url, "_blank", "noopener,noreferrer");
+          const isNonPinNotif =
+            topicId === "juejin_notification_entry" ||
+            String(topicId).startsWith("notif_") ||
+            matched?.item_type === 2 ||
+            (matched?.open_url && !String(matched.open_url).includes(`/pin/${topicId}`));
+          if (isNonPinNotif) {
+            window.open(matched?.open_url || "https://juejin.cn/notification", "_blank", "noopener,noreferrer");
             return;
           }
         }
@@ -37417,6 +37447,9 @@ ${replySectionGuide}
       return `/question/${id}`;
     }
     if (IS_JUEJIN) {
+      if (topic.open_url && (topic.id === "juejin_notification_entry" || String(topic.id).startsWith("notif_") || topic.item_type === 2 || String(topic.open_url).includes("/post/") || String(topic.open_url).includes("/notification"))) {
+        return topic.open_url;
+      }
       return `/pin/${topic.id}`;
     }
     if (IS_V2EX) {
@@ -38054,6 +38087,7 @@ ${replySectionGuide}
           if (domTopics.length > 0) {
             listState.topics = domTopics;
             setV2exPagination(apiPath, domTopics.length, document);
+            listState.loading = false;
             renderListRows();
             syncRail();
             listState.loadedApiPath = apiPath;
@@ -38125,16 +38159,21 @@ ${replySectionGuide}
         if (requestSerial !== listState.requestSerial) return;
         listState.topics = topics;
         setV2exPagination(apiPath, topics.length, fetchedDoc);
+        listState.loading = false;
         renderListRows();
         syncRail();
         listState.loadedApiPath = apiPath;
       } catch (error) {
         if (requestSerial !== listState.requestSerial) return;
+        listState.loading = false;
         console.error("[v2ex-wecom] list load failed", error);
         const body = document.querySelector(".wecom-list-body");
         if (body) body.innerHTML = `<div class="wecom-list-status">V2EX 话题加载失败：${escapeHtml(error.message)}</div>`;
       } finally {
-        if (requestSerial === listState.requestSerial) listState.loading = false;
+        if (requestSerial === listState.requestSerial) {
+          listState.loading = false;
+          syncListStatusIfStuckLoading();
+        }
       }
       return;
     }
@@ -38152,6 +38191,7 @@ ${replySectionGuide}
     try {
       const data = await api(apiPath);
       if (requestSerial !== listState.requestSerial) return;
+      listState.loading = false;
       applyListJson(data, false);
       listState.loadedApiPath = apiPath;
     } catch (error) {

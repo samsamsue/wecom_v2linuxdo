@@ -16829,8 +16829,8 @@ test("Test 219: Juejin notification badge ignores non-numeric/generic .badge-cou
       querySelector() { return null; }
     },
     getComputedStyle: (el) => el._style || {},
-    juejinApi: async (path) => {
-      if (path.includes("message_type=1")) {
+    juejinApi: async (path, body) => {
+      if (path.includes("get_message") && body && body.message_type === 1) {
         return {
           data: [{
             message_id: "m1",
@@ -16845,6 +16845,7 @@ test("Test 219: Juejin notification badge ignores non-numeric/generic .badge-cou
       }
       return { data: [], has_more: false };
     },
+    FAVICON_URI: "data:image/svg+xml;base64,test",
     mapJuejinMessageToTopic: (msg) => ({
       id: String(msg.target_info.msg_id),
       dedup_key: String(msg.message_id),
@@ -16877,4 +16878,48 @@ test("Test 219: Juejin notification badge ignores non-numeric/generic .badge-cou
   const notifRes = await ctx.fetchJuejinNotificationsList("0");
   assert.strictEqual(notifRes.topics.length, 1, "must load notifications from get_message API");
   assert.strictEqual(notifRes.topics[0].id, "777");
+});
+
+test("Test 220: Juejin non-pin notification entries open original link without calling pin API and initial lists clear loading text", () => {
+  const vm = require("node:vm");
+  const topicHrefStart = scriptContent.indexOf("  function topicHref(topic) {");
+  const topicHrefEnd = scriptContent.indexOf("  function convRowHtml(", topicHrefStart);
+  assert.ok(topicHrefStart > 0 && topicHrefEnd > topicHrefStart, "must locate topicHref");
+
+  const ctx = {
+    IS_ZHIHU: false,
+    IS_JUEJIN: true,
+    IS_V2EX: false,
+    rememberedPostForTopic: () => 0,
+  };
+  vm.runInNewContext(`${scriptContent.slice(topicHrefStart, topicHrefEnd)}\nthis.topicHref = topicHref;`, ctx);
+
+  assert.strictEqual(
+    ctx.topicHref({ id: "juejin_notification_entry", open_url: "https://juejin.cn/notification" }),
+    "https://juejin.cn/notification",
+    "fallback notification entry must use https://juejin.cn/notification instead of /pin/juejin_notification_entry"
+  );
+  assert.strictEqual(
+    ctx.topicHref({ id: "notif_99", item_type: 2, open_url: "https://juejin.cn/post/12345" }),
+    "https://juejin.cn/post/12345",
+    "article notifications must keep /post/ open_url"
+  );
+  assert.strictEqual(
+    ctx.topicHref({ id: "739911", open_url: "https://juejin.cn/pin/739911" }),
+    "/pin/739911",
+    "normal pin notifications must route internally via /pin/:id"
+  );
+
+  assert.ok(
+    scriptContent.includes('topicId === "juejin_notification_entry" ||\n            String(topicId).startsWith("notif_")'),
+    "conv click handler must open non-pin notification entries externally instead of calling loadTopic"
+  );
+  assert.ok(
+    scriptContent.includes("v2ex_avatar: FAVICON_URI,"),
+    "juejin_notification_entry must use inline FAVICON_URI instead of external lf3-cdn-tos URL"
+  );
+  assert.ok(
+    scriptContent.includes("listState.moreUrl = res.hasMore ? `juejin_cursor_${res.cursor}` : null;\n      listState.loading = false;\n      renderListRows();"),
+    "loadJuejinList must clear listState.loading before renderListRows so status bar does not stick on 正在加载更多…"
+  );
 });
