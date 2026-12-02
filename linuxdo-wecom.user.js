@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.75
+// @version      0.8.76
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -5953,6 +5953,81 @@
     .wecom-msg-me .wecom-reply-children {
       text-align: left !important;
       direction: ltr !important;
+    }
+    /* 气泡内嵌模式：树状分支引导线（圆角拐弯接驳子回复头像 + 末节点干净收尾截断） */
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children {
+      --wc-branch-color: rgba(0, 0, 0, 0.14);
+      padding-left: 16px !important;
+      border-left-color: transparent !important;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children {
+      padding-left: 14px !important;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children:hover:not(:has(.wecom-reply-children:hover)),
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)) {
+      --wc-branch-color: rgba(38, 126, 240, 0.45);
+      border-left-color: transparent !important;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children:not(.has-no-children) > .wecom-zhihu-child-more-entry {
+      position: relative;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node::before,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg::before,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children:not(.has-no-children) > .wecom-zhihu-child-more-entry::before {
+      content: "";
+      position: absolute;
+      left: -11px;
+      top: -7px;
+      width: 10px;
+      height: 17px;
+      border-left: 1.5px solid var(--wc-branch-color);
+      border-bottom: 1.5px solid var(--wc-branch-color);
+      border-bottom-left-radius: 7px;
+      pointer-events: none;
+      box-sizing: border-box;
+      transition: border-color 0.16s ease;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:first-child::before,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg:first-child::before {
+      top: -8px;
+      height: 18px;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children > .wecom-thread-node::before,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children > .wecom-msg::before,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children:not(.has-no-children) > .wecom-zhihu-child-more-entry::before {
+      left: -10px;
+      width: 9px;
+      height: 15px;
+      border-bottom-left-radius: 6px;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children > .wecom-thread-node:first-child::before,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children > .wecom-msg:first-child::before {
+      top: -7px;
+      height: 15px;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:not(:last-child)::after,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      left: -11px;
+      top: 4px;
+      bottom: -7px;
+      width: 0;
+      border-left: 1.5px solid var(--wc-branch-color);
+      pointer-events: none;
+      transition: border-color 0.16s ease;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children > .wecom-thread-node:not(:last-child)::after,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children .wecom-reply-children > .wecom-msg:not(:last-child)::after {
+      left: -10px;
+    }
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:hover:not(:has(.wecom-reply-children:hover))::before,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg:hover:not(:has(.wecom-reply-children:hover))::before,
+    html:not(.wecom-thread-style-reddit) .wecom-reply-children:not(.has-no-children) > .wecom-zhihu-child-more-entry:hover::before {
+      border-left-color: var(--wc-accent, #267EF0);
+      border-bottom-color: var(--wc-accent, #267EF0);
     }
     /* Reddit 树状楼层风格与交互折叠 */
     .wecom-thread-collapse-btn {
@@ -16815,9 +16890,25 @@
     html.${ROOT_CLASS}.wecom-dark .wecom-reply-children {
       border-left-color: rgba(255, 255, 255, 0.13) !important;
     }
+    html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children,
+    html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-reply-children {
+      --wc-branch-color: rgba(255, 255, 255, 0.18);
+      border-left-color: transparent !important;
+    }
+    html:not(.wecom-thread-style-reddit).wecom-dark .wecom-msg-me .wecom-reply-children,
+    html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-msg-me .wecom-reply-children {
+      --wc-branch-color: rgba(255, 255, 255, 0.24);
+    }
     html.${ROOT_CLASS}.wecom-dark .wecom-reply-children:hover:not(:has(.wecom-reply-children:hover)),
     html.${ROOT_CLASS}.wecom-dark .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)) {
       border-left-color: var(--wc-accent) !important;
+    }
+    html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children:hover:not(:has(.wecom-reply-children:hover)),
+    html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)),
+    html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-reply-children:hover:not(:has(.wecom-reply-children:hover)),
+    html:not(.wecom-thread-style-reddit).${ROOT_CLASS}.wecom-dark .wecom-reply-children:focus-within:not(:has(.wecom-reply-children:focus-within)) {
+      --wc-branch-color: rgba(88, 157, 246, 0.55);
+      border-left-color: transparent !important;
     }
     html.${ROOT_CLASS}.wecom-dark .wecom-reply-children .wecom-msg-name {
       color: #9aa0a6 !important;
@@ -25688,7 +25779,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.75";
+  const SCRIPT_VERSION = "0.8.76";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
