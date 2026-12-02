@@ -16177,32 +16177,35 @@ test("Test 205: Conversation message stream clearly labels topic OP (楼主) acr
   assert.strictEqual(helpers.renderOpBadgeHtml(false), "", "renderOpBadgeHtml returns empty string for non-OP");
 });
 
-test("Test 206: Embedded bubble thread replies draw curved tree branch connectors isolated from Reddit tree mode (v0.8.76)", () => {
-  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8");
+test("Test 206: Embedded bubble thread replies draw crisp opaque 1px curved tree branches isolated from Reddit tree mode (v0.8.76/v0.8.77)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8").replace(/\r\n/g, "\n");
 
-  // 1. Curved elbow branch connectors via ::before + continuing trunk ::after excluding :last-child
+  // 1. Opaque 1px curved elbow branch connectors via ::before + non-overlapping trunk ::after excluding :last-child
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children {") &&
-    userContent.includes("--wc-branch-color: rgba(0, 0, 0, 0.14);") &&
+    userContent.includes("--wc-branch-color: #D5DBE2;") &&
     userContent.includes("padding-left: 16px !important;"),
-    "bubble-embedded .wecom-reply-children must define --wc-branch-color and 16px indent"
+    "bubble-embedded .wecom-reply-children must define opaque --wc-branch-color and 16px indent"
   );
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node::before,") &&
     userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg::before,") &&
+    userContent.includes("border-left: 1px solid var(--wc-branch-color);") &&
     userContent.includes("border-bottom-left-radius: 7px;"),
-    "bubble-embedded branch connectors must draw rounded L-shaped curves for both .wecom-thread-node and direct .wecom-msg children"
+    "bubble-embedded branch connectors must draw opaque 1px rounded L-shaped curves"
   );
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:not(:last-child)::after,") &&
-    userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg:not(:last-child)::after {"),
-    "bubble-embedded vertical trunk line must terminate cleanly before the last child"
+    userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-msg:not(:last-child)::after {") &&
+    userContent.includes("top: 3px;\n      bottom: 0;"),
+    "bubble-embedded vertical trunk line must start below straight ::before segment and terminate cleanly at bottom: 0 before last child"
   );
 
-  // 2. Dark mode and hover isolation support
+  // 2. Opaque dark mode and hover isolation support
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children,") &&
+    userContent.includes("--wc-branch-color: #3E434C;") &&
     userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:hover:not(:has(.wecom-reply-children:hover))::before,"),
-    "bubble-embedded branch connectors must support dark mode and non-bubbling hover highlighting"
+    "bubble-embedded branch connectors must support opaque dark mode and non-bubbling hover highlighting"
   );
 });
