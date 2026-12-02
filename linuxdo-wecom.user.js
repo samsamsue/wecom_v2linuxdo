@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.78
+// @version      0.8.79
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25780,7 +25780,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.78";
+  const SCRIPT_VERSION = "0.8.79";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -41818,7 +41818,12 @@ ${replySectionGuide}
     const floorBadge = event.target.closest(".wecom-msg-floor");
     if (floorBadge && panel.contains(floorBadge) && isPlainClick(event)) {
       const msgEl = floorBadge.closest(".wecom-msg");
-      const replyInd = msgEl?.querySelector(":scope > .wecom-msg-content > .wecom-msg-header .wecom-msg-reply-indicator, :scope > .wecom-msg-content > .wecom-msg-bubble > a.wecom-reply-reference");
+      const replyInd = msgEl?.querySelector(
+      ":scope > .wecom-msg-content > .wecom-msg-header .wecom-msg-reply-indicator, " +
+      ":scope > .wecom-msg-content > .wecom-msg-bubble > a.wecom-reply-reference, " +
+      ":scope > .wecom-reddit-row > .wecom-msg-content > .wecom-msg-header .wecom-msg-reply-indicator, " +
+      ":scope > .wecom-reddit-row > .wecom-msg-content > .wecom-msg-bubble > a.wecom-reply-reference"
+    );
       const body = panel.querySelector(".wecom-chat-body");
       const prevScrollTop = body ? body.scrollTop : null;
       if (replyInd) {
@@ -43072,16 +43077,21 @@ ${replySectionGuide}
     let floor = 0;
 
     // 1. Match member mention anchor at start:
-    // Examples: @<a href="/member/foo">foo</a> or <a href="/member/foo">@foo</a> or <a href="/member/foo">foo</a>
-    const memberMatch = unwrapped.match(/^(?:@\s*)?<a\s+[^>]*href=["']\/member\/([^"'/?#]+)["'][^>]*>(?:@)?([^<]*)<\/a>/i);
+    // Examples: @<a href="/member/foo">foo</a> or <a href="https://www.v2ex.com/member/foo">@foo</a>
+    const memberMatch = unwrapped.match(/^(?:@\s*)?<a\s+[^>]*href=["'](?:https?:\/\/[^"']*?)?\/member\/([^"'/?#]+)["'][^>]*>(?:@)?([^<]*)<\/a>/i);
     if (memberMatch) {
-      author = memberMatch[1] || memberMatch[2] || "";
+      const rawAuthor = memberMatch[1] || memberMatch[2] || "";
+      try {
+        author = decodeURIComponent(rawAuthor);
+      } catch {
+        author = rawAuthor;
+      }
       unwrapped = unwrapped.slice(memberMatch[0].length).trim();
     }
 
     // 2. Match floor anchor at start of remaining text:
-    // Examples: <a href="#reply15">#15</a> or <a href="#reply15">15#</a>
-    const floorLinkMatch = unwrapped.match(/^(?:<br\s*\/?>|\s)*<a\s+[^>]*href=["'][^"']*#(?:reply)?(\d+)["'][^>]*>#?\s*(\d+)#?<\/a>/i);
+    // Examples: <a href="#reply15">#15</a> or <a href="#reply15">15#</a> or <a href="#reply15">#15楼</a>
+    const floorLinkMatch = unwrapped.match(/^(?:<br\s*\/?>|\s)*<a\s+[^>]*href=["'][^"']*#(?:reply)?(\d+)["'][^>]*>#?\s*(\d+)\s*(?:#|楼)?<\/a>/i);
     if (floorLinkMatch) {
       floor = Number(floorLinkMatch[1] || floorLinkMatch[2]) || 0;
       unwrapped = unwrapped.slice(floorLinkMatch[0].length).trim();
@@ -43094,26 +43104,29 @@ ${replySectionGuide}
       .replace(/\s+/g, " ")
       .trim();
 
+    let afterLeadingFloor = text;
     if (!floor) {
-      const floorMatch = text.match(/^#\s*(\d+)\b/);
+      const floorMatch = text.match(/^#\s*(\d+)(?:\s*楼)?(?=$|[\s,，。!！?？:：;；@])/);
       if (floorMatch) {
         floor = Number(floorMatch[1]) || 0;
+        afterLeadingFloor = text.slice(floorMatch[0].length).trim();
       }
     }
 
     if (!author) {
-      const atMatch = text.match(/^@\s*([^\s#:：]+)/);
+      const mentionSource = floor ? afterLeadingFloor : text;
+      const atMatch = mentionSource.match(/^@\s*([^\s#:：,，。!！?？;；、()（）<>《》"']+)/);
       if (atMatch) {
         author = atMatch[1];
         if (!floor) {
-          const afterAt = text.slice(atMatch[0].length).trim();
-          const fMatch = afterAt.match(/^#\s*(\d+)\b/);
+          const afterAt = mentionSource.slice(atMatch[0].length).trim();
+          const fMatch = afterAt.match(/^#\s*(\d+)(?:\s*楼)?\b/);
           if (fMatch) {
             floor = Number(fMatch[1]) || 0;
           }
         }
       } else if (!floor) {
-        const fMatch = text.match(/^#\s*(\d+)\b/);
+        const fMatch = text.match(/^#\s*(\d+)(?:\s*楼)?\b/);
         if (fMatch) {
           floor = Number(fMatch[1]) || 0;
         }
@@ -43125,7 +43138,7 @@ ${replySectionGuide}
 
   function resolveV2exReplyRelationships(posts) {
     if (!posts || !posts.length) return posts;
-    const opPost = posts.find((p) => p.post_number === 1 || p.floor === 0) || posts[0];
+    const opPost = posts.find((p) => p.post_number === 1 || p.floor === 0) || null;
     const opAuthor = String(opPost?.username || "").trim().toLowerCase();
 
     const normalized = [...posts].sort((a, b) => postNumberOf(a) - postNumberOf(b));
@@ -43200,7 +43213,7 @@ ${replySectionGuide}
       }
 
       const authorKey = String(post.username || "").trim().toLowerCase();
-      if (authorKey) {
+      if (authorKey && authorKey !== "v2ex_user" && authorKey !== "匿名用户" && !/^用户_\d+$/.test(authorKey)) {
         latestByAuthor.set(authorKey, post);
       }
     }
@@ -43214,7 +43227,7 @@ ${replySectionGuide}
       resolveV2exReplyRelationships(posts);
     }
 
-    const opPost = posts.find((p) => p.post_number === 1 || p.floor === 0) || posts[0];
+    const opPost = posts.find((p) => p.post_number === 1 || p.floor === 0) || null;
     const normalized = [...posts].sort((a, b) => postNumberOf(a) - postNumberOf(b));
     const byPostNum = new Map(normalized.map((p) => [postNumberOf(p), p]));
 
@@ -50267,6 +50280,7 @@ ${replySectionGuide}
         ids
       );
       if (body && posts.length) {
+        rememberChatPosts(posts);
         const prevHeight = body.scrollHeight;
         const prevTop = body.scrollTop;
         body.insertAdjacentHTML("afterbegin", renderBubbles(posts, getCurrentUsername(), { flat: true }));

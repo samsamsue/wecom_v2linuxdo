@@ -16210,3 +16210,62 @@ test("Test 206: Embedded bubble thread replies draw crisp opaque 1px curved tree
     "bubble-embedded branch connectors must support opaque dark mode and uniform group hover highlighting without a dark trunk stub"
   );
 });
+
+test("Test 207: Thread relationship resolver handles CJK punctuation, #N @user order, partial pages without #1, and Reddit floor jumps (v0.8.79)", () => {
+  const userContent = fs.readFileSync(path.join(__dirname, "../linuxdo-wecom.user.js"), "utf8").replace(/\r\n/g, "\n");
+
+  // 1. Code assertions for loadOlderPosts & Reddit floor jump selector
+  assert.ok(
+    userContent.includes(":scope > .wecom-reddit-row > .wecom-msg-content > .wecom-msg-header .wecom-msg-reply-indicator"),
+    "clicking floor badge in Reddit mode must find .wecom-msg-reply-indicator inside .wecom-reddit-row"
+  );
+  assert.ok(
+    userContent.includes("if (body && posts.length) {\n        rememberChatPosts(posts);"),
+    "Discourse loadOlderPosts must persist older posts via rememberChatPosts"
+  );
+
+  // 2. Extract and run real extractReferencedReply, resolveV2exReplyRelationships, buildConversationTree
+  const fnStart = userContent.indexOf("function extractReferencedReply(");
+  const fnEnd = userContent.indexOf("function flattenReplies(", fnStart);
+  assert.ok(fnStart > 0 && fnEnd > fnStart, "must locate thread resolution helpers");
+
+  const helpers = new Function("postNumberOf", "IS_V2EX", `
+    ${userContent.slice(fnStart, fnEnd)}
+    return { extractReferencedReply, resolveV2exReplyRelationships, buildConversationTree };
+  `)((p) => Number(p?.post_number) || 0, true);
+
+  assert.deepEqual(
+    helpers.extractReferencedReply('@<a href="https://www.v2ex.com/member/alice">alice</a> <a href="#reply12">#12楼</a> 支持'),
+    { author: "alice", floor: 12 },
+    "must match full V2EX member origin URL and #N楼 link"
+  );
+  assert.deepEqual(
+    helpers.extractReferencedReply('<a href="/member/%E5%BC%A0%E4%B8%89">@张三</a> 同意'),
+    { author: "张三", floor: 0 },
+    "must decode percent-encoded V2EX member URLs"
+  );
+  assert.deepEqual(
+    helpers.extractReferencedReply("<p>@alice，我也遇到了同样问题</p>"),
+    { author: "alice", floor: 0 },
+    "must strip trailing CJK punctuation after plain @mention"
+  );
+  assert.deepEqual(
+    helpers.extractReferencedReply("<p>#15 @bob 这点很赞</p>"),
+    { author: "bob", floor: 15 },
+    "must extract both floor and author when floor precedes @mention"
+  );
+
+  // Partial chunk without #1 OP post (e.g. V2EX page 2 starting at floor 101, which replies to #88)
+  const page2Posts = [
+    { post_number: 102, floor: 101, username: "bob", cooked: "<p>#88 @alice 当时也是这样</p>" },
+    { post_number: 103, floor: 102, username: "carol", cooked: "<p>@bob，完全同意</p>" }
+  ];
+  helpers.resolveV2exReplyRelationships(page2Posts);
+  assert.equal(page2Posts[0].reply_to_floor, 88, "first post of unloaded page 2 must NOT have its #88 reference wiped");
+  assert.equal(page2Posts[0].reply_to_user?.username, "alice");
+  assert.equal(page2Posts[1].reply_to_post_number, 102, "punctuation-stripped @bob must attach to bob #101");
+
+  const partialTree = helpers.buildConversationTree(page2Posts);
+  assert.equal(partialTree.length, 1, "carol must nest under bob in partial page tree");
+  assert.equal(partialTree[0].children[0].username, "carol");
+});
