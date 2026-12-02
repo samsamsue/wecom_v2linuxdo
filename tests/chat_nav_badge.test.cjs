@@ -16568,3 +16568,26 @@ test("Test 211: nested reply header items and tree branch tick align vertically 
   );
   assert.ok(branchL2FirstMatch && branchL2FirstMatch[0].includes("top: -3px;") && branchL2FirstMatch[0].includes("height: 13px;"), "depth-2+ first-child branch arm bottom must align at 10px center of 20px header");
 });
+
+test("Test 212: hiding chat avatars also hides Linux.do boost avatars and balances boost pill padding", () => {
+  const hideAvatarRule = scriptContent.match(
+    /html\.wecom-hide-chat-avatar:not\(\.wecom-thread-style-reddit\) \.wecom-msg-avatar,[\s\S]*?display:\s*none\s*!important;[\s\S]*?\}/
+  );
+  assert.ok(hideAvatarRule, "must define hide-chat-avatar CSS rule");
+  assert.ok(
+    hideAvatarRule[0].includes("html.wecom-hide-chat-avatar:not(.wecom-thread-style-reddit) .wecom-boost-avatar"),
+    "must hide image boost avatars (.wecom-boost-avatar) when chat avatars are hidden"
+  );
+  assert.ok(
+    hideAvatarRule[0].includes("html.wecom-hide-chat-avatar:not(.wecom-thread-style-reddit) .wecom-boost-avatar-text"),
+    "must hide fallback text boost avatars (.wecom-boost-avatar-text) when chat avatars are hidden"
+  );
+
+  const boostPaddingRule = scriptContent.match(
+    /html\.wecom-hide-chat-avatar:not\(\.wecom-thread-style-reddit\) \.wecom-boost-item\s*\{[\s\S]*?\}/
+  );
+  assert.ok(
+    boostPaddingRule && boostPaddingRule[0].includes("padding: 0 7px !important;"),
+    "must balance horizontal padding of .wecom-boost-item when boost avatars are hidden"
+  );
+});
