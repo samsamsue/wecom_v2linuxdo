@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.101
+// @version      0.8.102
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25849,7 +25849,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.101";
+  const SCRIPT_VERSION = "0.8.102";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -29253,60 +29253,126 @@ ${replySectionGuide}
 
   function mapJuejinMessageToTopic(msg, idx = 0) {
     if (!msg) return null;
-    const uInfo = msg.src_info || msg.user_info || msg.author_info || msg.from_user || msg.user || {};
-    const username = uInfo.user_name || uInfo.name || (Number(msg.message_type) === 4 ? "掘金系统" : "掘友");
-    const avatar = uInfo.avatar_large || uInfo.avatar || "";
-    const userId = uInfo.user_id ? String(uInfo.user_id) : "";
+    const msgObj = (msg.message && typeof msg.message === "object") ? msg.message : {};
+    const extraUser = Array.isArray(msg.src_info_list)
+      ? msg.src_info_list[0]
+      : (Array.isArray(msg.users) ? msg.users[0] : null);
+    const uInfo = msg.src_info || msg.user_info || msg.author_info || msg.from_user || msg.user || extraUser || {};
+    const msgTypeNum = Number(msg.message_type);
+    const actionTypeNum = Number(msgObj.action_type ?? msg.action_type ?? 0);
+    const actionType = String(msgObj.action_type || msg.action_type || msg.message_type || msg.type || "").toLowerCase();
+    const actionDesc = String(msgObj.Content || msgObj.content || msgObj.title || msg.action_desc || msg.title || (typeof msg.message === "string" ? msg.message : "") || msg.content || msg.ext?.content || msg.system_msg?.content || "");
+
+    const rawAvatar = uInfo.avatar_large || uInfo.avatar || uInfo.avatar_url || uInfo.avatar_link || "";
+    const avatar = String(rawAvatar || "");
+    const userId = uInfo.item_id || uInfo.user_id ? String(uInfo.item_id || uInfo.user_id) : "";
+    const rawUsername = uInfo.user_name || uInfo.name || uInfo.nickname || "";
 
     let notifType = "reply";
     let notifLabel = "回复";
-    const msgTypeNum = Number(msg.message_type);
-    const actionType = String(msg.action_type || msg.message_type || msg.type || "").toLowerCase();
-    const actionDesc = String(msg.action_desc || msg.title || msg.content || msg.ext?.content || msg.system_msg?.content || "");
-    if (msgTypeNum === 3 || actionType.includes("digg") || actionType.includes("like") || actionDesc.includes("赞")) {
-      notifType = "thank";
-      notifLabel = "点赞";
+    if (msgTypeNum === 1 || actionType.includes("digg") || actionType.includes("like") || actionDesc.includes("赞")) {
+      if (actionType.includes("collect") || actionDesc.includes("收藏")) {
+        notifType = "fav";
+        notifLabel = "收藏";
+      } else {
+        notifType = "thank";
+        notifLabel = "点赞";
+      }
     } else if (msgTypeNum === 2 || actionType.includes("follow") || actionDesc.includes("关注")) {
       notifType = "mention";
       notifLabel = "关注";
+    } else if (msgTypeNum === 3 || actionType.includes("comment") || actionType.includes("reply") || actionTypeNum === 30 || actionTypeNum === 31) {
+      notifType = "reply";
+      notifLabel = "回复";
     } else if (actionType.includes("collect") || actionDesc.includes("收藏")) {
       notifType = "fav";
       notifLabel = "收藏";
-    } else if (msgTypeNum === 4 || msgTypeNum === 7 || actionType.includes("system") || actionDesc.includes("系统")) {
+    } else if (msgTypeNum === 7 || actionType.includes("system") || actionDesc.includes("系统") || (msgTypeNum === 4 && !rawUsername)) {
       notifType = "system";
       notifLabel = "系统";
+    } else if (msgTypeNum === 4) {
+      notifType = "mention";
+      notifLabel = "@我";
     }
 
-    const targetInfo = msg.dst_info || msg.target_info || msg.short_msg_info || msg.item_info || msg.pin_info || msg.article_info || {};
-    const itemType = Number(targetInfo.item_type ?? msg.item_type ?? (msg.article_info || targetInfo.article_id ? 2 : (msg.short_msg_info || msg.pin_info || targetInfo.msg_id ? 4 : 0)));
-    const rawTargetId = targetInfo.msg_id || targetInfo.article_id || targetInfo.item_id || targetInfo.id || msg.item_id || msg.msg_id || msg.target_id;
-    const isPinTarget = Boolean(rawTargetId && (itemType === 4 || (!itemType && notifType !== "system" && notifType !== "mention" && !targetInfo.article_id && !msg.article_info)));
-    const isArticleTarget = Boolean(rawTargetId && (itemType === 2 || targetInfo.article_id || msg.article_info));
-    const topicId = isPinTarget
-      ? String(rawTargetId)
-      : (msg.message_id || msg.id ? `notif_${msg.message_id || msg.id}` : `notif_${idx}_${Date.now()}`);
+    const username = rawUsername || (notifType === "system" ? "掘金系统" : "掘友");
+    const parentInfo = msg.parent_info || {};
+    const dstInfo = msg.dst_info || msg.target_info || msg.short_msg_info || msg.item_info || msg.pin_info || msg.article_info || {};
+    const parentType = Number(parentInfo.item_type ?? parentInfo.type ?? 0);
+    const dstType = Number(dstInfo.item_type ?? dstInfo.type ?? msgObj.item_type ?? msg.item_type ?? 0);
 
-    const ctime = Number(msg.ctime || msg.created_at || msg.create_time || Date.now() / 1000);
+    const candidateUrl = String(dstInfo.url || parentInfo.url || msgObj.url || msg.url || msg.link || "");
+    const urlPinMatch = candidateUrl.match(/\/pin\/(\d+)/);
+    const urlPostMatch = candidateUrl.match(/\/post\/(\d+)/);
+
+    let pinTargetId = "";
+    let articleTargetId = "";
+    if (urlPinMatch) {
+      pinTargetId = urlPinMatch[1];
+    } else if (parentInfo.msg_id || (parentType === 4 && (parentInfo.item_id || parentInfo.id))) {
+      pinTargetId = String(parentInfo.msg_id || parentInfo.item_id || parentInfo.id);
+    } else if (dstInfo.msg_id || msg.short_msg_info || msg.pin_info || (dstType === 4 && (dstInfo.item_id || dstInfo.id))) {
+      pinTargetId = String(dstInfo.msg_id || dstInfo.item_id || dstInfo.id || msg.msg_id || "");
+    }
+
+    if (urlPostMatch) {
+      articleTargetId = urlPostMatch[1];
+    } else if (parentInfo.article_id || (parentType === 2 && (parentInfo.item_id || parentInfo.id))) {
+      articleTargetId = String(parentInfo.article_id || parentInfo.item_id || parentInfo.id);
+    } else if (dstInfo.article_id || msg.article_info || (dstType === 2 && (dstInfo.item_id || dstInfo.id))) {
+      articleTargetId = String(dstInfo.article_id || msg.article_info?.article_id || dstInfo.item_id || dstInfo.id || "");
+    }
+
+    const isPinTarget = Boolean(pinTargetId && !articleTargetId && notifType !== "system" && notifType !== "mention");
+    const isArticleTarget = Boolean(articleTargetId);
+    const itemType = isPinTarget ? 4 : (isArticleTarget ? 2 : (dstType || parentType || 0));
+    const notifKey = msg.message_id || msg.id || `${idx}_${Date.now()}`;
+    const topicId = isPinTarget ? String(pinTargetId) : `notif_${notifKey}`;
+
+    const ctime = Number(msg.ctime || msg.created_at || msg.create_time || msgObj.ctime || msgObj.create_time || dstInfo.ctime || Date.now() / 1000);
     const timeIso = new Date(ctime > 1e11 ? ctime : ctime * 1000).toISOString();
 
-    const targetTitle = targetInfo.content || targetInfo.title || msg.title || (notifType === "system" ? "系统通知" : "你的动态");
-    const msgContent = msg.content || msg.message_content || msg.reply_content || msg.ext?.content || msg.system_msg?.content || "";
+    const targetTitle =
+      parentInfo.name ||
+      parentInfo.title ||
+      parentInfo.content ||
+      dstInfo.name ||
+      dstInfo.title ||
+      dstInfo.content ||
+      msgObj.title ||
+      msg.title ||
+      (notifType === "system" ? "系统通知" : (isPinTarget ? "沸点动态" : (isArticleTarget ? "掘金文章" : "互动通知")));
+    const msgContent =
+      dstInfo.detail ||
+      dstInfo.content ||
+      msgObj.Content ||
+      msgObj.content ||
+      msg.content ||
+      msg.message_content ||
+      msg.reply_content ||
+      msg.ext?.content ||
+      msg.system_msg?.content ||
+      "";
     let notificationText = "";
     if (msgContent) {
-      notificationText = username ? `${username}: ${msgContent}` : msgContent;
+      notificationText = rawUsername ? `${rawUsername}: ${msgContent}` : msgContent;
     } else if (notifType === "thank") {
-      notificationText = `❤️ ${username} 赞了你的内容`;
-    } else if (notifType === "mention") {
+      notificationText = `❤️ ${username} 赞了你的${isArticleTarget ? "文章" : (isPinTarget ? "沸点" : "内容")}`;
+    } else if (notifType === "mention" && notifLabel === "关注") {
       notificationText = `👥 ${username} 关注了你`;
     } else if (notifType === "fav") {
       notificationText = `⭐ ${username} 收藏了你的内容`;
+    } else if (notifType === "reply") {
+      notificationText = actionTypeNum === 31 ? `${username} 回复了你的评论` : `${username} 评论了你的内容`;
     } else {
       notificationText = actionDesc || `${username} 与你互动`;
     }
 
     const defaultOpenUrl = isPinTarget
-      ? `https://juejin.cn/pin/${rawTargetId}`
-      : (isArticleTarget ? `https://juejin.cn/post/${rawTargetId}` : (targetInfo.url || msg.url || msg.link || "https://juejin.cn/notification"));
+      ? `https://juejin.cn/pin/${pinTargetId}`
+      : (isArticleTarget
+        ? `https://juejin.cn/post/${articleTargetId}`
+        : (candidateUrl || (notifType === "mention" && notifLabel === "关注" && userId ? `https://juejin.cn/user/${userId}` : "https://juejin.cn/notification")));
 
     return {
       id: topicId,

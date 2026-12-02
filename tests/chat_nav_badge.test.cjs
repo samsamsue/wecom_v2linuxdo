@@ -17362,3 +17362,59 @@ test("completeComposerSubmission and refreshTopicAfterSubmission do not trigger 
   assert.strictEqual(await rCtx.refreshTopicOnce("665544"), 0);
   await rCtx.refreshTopicAfterSubmission("665544");
 });
+
+// Test 227: mapJuejinMessageToTopic accurately parses Juejin get_message payloads (parent_info, dst_info.detail, message_type 1 vs 3) and avoids non-pin short_msg/detail calls
+test("mapJuejinMessageToTopic parses Juejin get_message fields accurately without misrouting comments/articles to short_msg/detail", () => {
+  const vm = require("node:vm");
+  const start = scriptContent.indexOf("  function mapJuejinMessageToTopic(");
+  const end = scriptContent.indexOf("  function extractJuejinNotificationsFromDoc(", start);
+  assert.ok(start > 0 && end > start, "must locate mapJuejinMessageToTopic");
+
+  const ctx = {
+    FAVICON_URI: "data:image/png;base64,fav",
+    Date, String, Number, Boolean, Array
+  };
+  vm.runInNewContext(`${scriptContent.slice(start, end)}\nthis.mapJuejinMessageToTopic = mapJuejinMessageToTopic;`, ctx);
+
+  // 1. Comment/reply (message_type: 3) on a pin where dst_info is the comment (type: 5) and parent_info is the pin (type: 4)
+  const pinReply = ctx.mapJuejinMessageToTopic({
+    message_id: "msg_1001",
+    message_type: 3,
+    create_time: 1730000000,
+    message: { action_type: 31 },
+    src_info: { item_id: "u1", name: "foolishmax", avatar: "https://p3.juejin.cn/avatar1.png" },
+    dst_info: { item_id: "comment_999", detail: "说得太对了！", type: 5 },
+    parent_info: { item_id: "7582000123", name: "今天摸鱼遇到个有意思的事", type: 4 }
+  }, 0);
+  assert.strictEqual(pinReply.id, "7582000123", "must resolve parent_info pin ID instead of comment ID");
+  assert.strictEqual(pinReply.notif_label, "回复");
+  assert.strictEqual(pinReply.title, "今天摸鱼遇到个有意思的事");
+  assert.strictEqual(pinReply.notification_text, "foolishmax: 说得太对了！");
+  assert.strictEqual(pinReply.open_url, "https://juejin.cn/pin/7582000123");
+
+  // 2. Comment (message_type: 3) on an article (parent_info.type: 2) -> must NOT become a pin topicId
+  const articleComment = ctx.mapJuejinMessageToTopic({
+    message_id: "msg_1002",
+    message_type: 3,
+    create_time: 1730000100,
+    src_info: { item_id: "u2", name: "ReaderX", avatar: "https://p3.juejin.cn/avatar2.png" },
+    dst_info: { item_id: "comment_888", detail: "好文收藏了", type: 5 },
+    parent_info: { item_id: "74112233", name: "深入理解 V8", type: 2 }
+  }, 1);
+  assert.strictEqual(articleComment.id, "notif_msg_1002", "article comment must use notif_ ID so short_msg/detail is never called");
+  assert.strictEqual(articleComment.item_type, 2);
+  assert.strictEqual(articleComment.open_url, "https://juejin.cn/post/74112233");
+
+  // 3. Like (message_type: 1) on an article or unknown type -> must show 点赞 (not 回复!) and never call short_msg/detail unless type===4
+  const likeNotif = ctx.mapJuejinMessageToTopic({
+    message_id: "msg_1003",
+    message_type: 1,
+    create_time: 1730000200,
+    src_info: { item_id: "u3", name: "LikerY" },
+    dst_info: { item_id: "556677", name: "前端工程化笔记" }
+  }, 2);
+  assert.strictEqual(likeNotif.notif_type, "thank");
+  assert.strictEqual(likeNotif.notif_label, "点赞");
+  assert.strictEqual(likeNotif.id, "notif_msg_1003", "ambiguous dst_info without pin type/msg_id must not call short_msg/detail");
+  assert.strictEqual(likeNotif.title, "前端工程化笔记");
+});
