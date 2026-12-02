@@ -16183,9 +16183,9 @@ test("Test 206: Embedded bubble thread replies draw crisp opaque 1px curved tree
   // 1. Opaque 1px curved elbow branch connectors via ::before + non-overlapping trunk ::after excluding :last-child
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children {") &&
-    userContent.includes("--wc-branch-color: #D5DBE2;") &&
+    userContent.includes("--wc-branch-color: #B9C1CB;") &&
     userContent.includes("padding-left: 16px !important;"),
-    "bubble-embedded .wecom-reply-children must define opaque --wc-branch-color and 16px indent"
+    "bubble-embedded .wecom-reply-children must define clear opaque --wc-branch-color and 16px indent"
   );
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node::before,") &&
@@ -16204,7 +16204,7 @@ test("Test 206: Embedded bubble thread replies draw crisp opaque 1px curved tree
   // 2. Opaque dark mode and uniform non-bubbling hover isolation support (no two-tone trunk stub)
   assert.ok(
     userContent.includes("html:not(.wecom-thread-style-reddit).wecom-dark .wecom-reply-children,") &&
-    userContent.includes("--wc-branch-color: #3E434C;") &&
+    userContent.includes("--wc-branch-color: #4F5663;") &&
     userContent.includes("--wc-branch-color: var(--wc-accent, #267EF0);") &&
     !userContent.includes("html:not(.wecom-thread-style-reddit) .wecom-reply-children > .wecom-thread-node:hover"),
     "bubble-embedded branch connectors must support opaque dark mode and uniform group hover highlighting without a dark trunk stub"
