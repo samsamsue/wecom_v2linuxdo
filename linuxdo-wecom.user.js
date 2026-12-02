@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.93
+// @version      0.8.94
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25847,7 +25847,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.93";
+  const SCRIPT_VERSION = "0.8.94";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -27578,10 +27578,34 @@ ${replySectionGuide}
     }
   }
 
+  let juejinRemoteNotifCount = null;
+
+  function extractJuejinUnreadCount(data) {
+    if (!data || typeof data !== "object") return 0;
+    const raw = data.count;
+    if (typeof raw === "number" && Number.isFinite(raw)) {
+      return Math.max(0, raw);
+    }
+    if (raw && typeof raw === "object") {
+      let sum = 0;
+      for (const val of Object.values(raw)) {
+        const n = Number(val);
+        if (Number.isFinite(n) && n > 0) sum += n;
+      }
+      if (sum >= 0) return sum;
+    }
+    const direct = Number(raw ?? data.user_notification ?? data.user_message ?? 0);
+    return Number.isFinite(direct) && direct > 0 ? direct : 0;
+  }
+
   /** 读取未读通知数 */
   function getUnreadNotificationCount() {
     if (notificationCountOverride != null) return notificationCountOverride;
     if (IS_V2EX && location.pathname === "/notifications") {
+      notificationCountOverride = 0;
+      return 0;
+    }
+    if (IS_JUEJIN && location.pathname.startsWith("/notification")) {
       notificationCountOverride = 0;
       return 0;
     }
@@ -27607,14 +27631,25 @@ ${replySectionGuide}
         if (m) raw = parseInt(m[0], 10);
       }
     } else if (IS_JUEJIN) {
-      const badge = document.querySelector(
-        ".notification-count, .nav-item.notification .badge, .badge-count, a[href*='/notification'] .count, a[href*='/notification'] .badge"
-      );
-      if (badge) {
-        const text = badge.textContent?.trim() || "";
-        const m = text.match(/\d+/);
-        if (m) raw = parseInt(m[0], 10);
-        else if (text) raw = 1;
+      if (juejinRemoteNotifCount !== null) {
+        raw = Math.max(0, Number(juejinRemoteNotifCount) || 0);
+      } else {
+        const badges = document.querySelectorAll(
+          ".main-header .notification-count, .nav-item.notification .count, .nav-item.notification .badge, a[href*='/notification'] .count, a[href*='/notification'] .badge"
+        );
+        for (const badge of badges) {
+          if (badge.hasAttribute("hidden")) continue;
+          try {
+            const st = typeof getComputedStyle === "function" ? getComputedStyle(badge) : null;
+            if (st && (st.display === "none" || st.visibility === "hidden")) continue;
+          } catch {}
+          const text = badge.textContent?.trim() || "";
+          const m = text.match(/\d+/);
+          if (m) {
+            raw = parseInt(m[0], 10) || 0;
+            if (raw > 0) break;
+          }
+        }
       }
     } else {
       try {
@@ -29242,15 +29277,50 @@ ${replySectionGuide}
     let nextCursor = "0";
     let hasMore = false;
 
-    // 1. 若当前页面 DOM 已包含通知列表，直接就地抽取
-    if (document.querySelectorAll(".notification-item, .list-item, .notify-item, .message-item").length > 0) {
+    // 1. 仅在原生通知页 DOM 已包含通知列表时就地抽取，避免误抓其他页面的 .list-item
+    if (location.pathname.startsWith("/notification") && document.querySelectorAll(".notification-item, .list-item, .notify-item, .message-item").length > 0) {
       topics = extractJuejinNotificationsFromDoc(document);
       if (topics.length > 0) {
         return { topics, cursor: "0", hasMore: false };
       }
     }
 
-    // 2. 尝试调用官方消息列表 API
+    // 2. 优先调用掘金新版消息列表 API（按评论/点赞/关注/系统类型拉取并合并）
+    try {
+      const encodedCursor = encodeURIComponent(cursor || "0");
+      const typeResults = await Promise.allSettled(
+        [1, 3, 2, 4].map((msgType) =>
+          juejinApi(`/interact_api/v1/message/get_message?cursor=${encodedCursor}&limit=20&message_type=${msgType}&spider=0`)
+        )
+      );
+      const merged = [];
+      const seenKeys = new Set();
+      let anyHasMore = false;
+      let firstCursor = "";
+      for (const r of typeResults) {
+        if (r.status !== "fulfilled" || !r.value) continue;
+        const resp = r.value;
+        if (resp.has_more) anyHasMore = true;
+        if (!firstCursor && resp.cursor) firstCursor = String(resp.cursor);
+        const list = Array.isArray(resp.data) ? resp.data : [];
+        for (const msg of list) {
+          const mapped = mapJuejinMessageToTopic(msg, merged.length);
+          if (!mapped) continue;
+          const dedup = String(mapped.dedup_key || mapped.id);
+          if (seenKeys.has(dedup)) continue;
+          seenKeys.add(dedup);
+          merged.push(mapped);
+        }
+      }
+      if (merged.length > 0) {
+        merged.sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0));
+        return { topics: merged, cursor: firstCursor || "0", hasMore: anyHasMore };
+      }
+    } catch {
+      // 回退到旧版候选端点
+    }
+
+    // 3. 尝试调用备用官方消息列表 API
     const candidateEndpoints = [
       { path: "/interact_api/v1/message/query_message", body: { cursor: cursor || "0", limit: 20 } },
       { path: "/interact_api/v1/message/list", body: { cursor: cursor || "0", limit: 20 } },
@@ -29273,7 +29343,7 @@ ${replySectionGuide}
       }
     }
 
-    // 3. 尝试拉取 /notification HTML 解析
+    // 4. 尝试拉取 /notification HTML 解析
     try {
       const resp = await fetch("/notification", { credentials: "same-origin" });
       if (resp.ok) {
@@ -29288,11 +29358,11 @@ ${replySectionGuide}
       // 容错降级
     }
 
-    // 4. 若接口与 HTML 无通知项，但有未读数，尝试探测 /interact_api/v1/message/count
+    // 5. 若接口与 HTML 无通知项，同步服务端未读数，仅当确实 > 0 时生成跳转卡片
     try {
-      const countResp = await juejinApi("/interact_api/v1/message/count");
-      const cData = countResp?.data || {};
-      const totalCount = Number(cData.count || cData.user_notification || cData.user_message || 0);
+      const countResp = await juejinApi("/interact_api/v1/message/count?spider=0");
+      const totalCount = extractJuejinUnreadCount(countResp?.data);
+      juejinRemoteNotifCount = totalCount;
       if (totalCount > 0 && topics.length === 0) {
         topics.push({
           id: "juejin_notification_entry",
@@ -29328,6 +29398,7 @@ ${replySectionGuide}
     try {
       let res;
       if (apiPath.startsWith("/notification")) {
+        juejinRemoteNotifCount = 0;
         clearNotificationBadge();
         res = await fetchJuejinNotificationsList("0");
       } else {
@@ -51439,6 +51510,41 @@ ${replySectionGuide}
     }
   }
 
+  let juejinNotifPollTimer = null;
+  let juejinNotifPollInFlight = false;
+
+  async function pollJuejinNotificationsOnce() {
+    if (!IS_JUEJIN || juejinNotifPollInFlight) return 0;
+    if (document.visibilityState !== "visible") return 0;
+    if (getViewMode() === "native" || otherThemeActive()) return 0;
+    const isNotifView = location.pathname.startsWith("/notification") ||
+      (typeof listState !== "undefined" && typeof listState.apiPath === "string" && listState.apiPath.startsWith("/notification"));
+    if (isNotifView) return 0;
+    juejinNotifPollInFlight = true;
+    try {
+      const resp = await juejinApi("/interact_api/v1/message/count?spider=0");
+      const count = extractJuejinUnreadCount(resp?.data);
+      juejinRemoteNotifCount = count;
+      if (count > lastKnownRawNotifCount) {
+        notificationCountOverride = null;
+      }
+      lastKnownRawNotifCount = count;
+      syncRail();
+      return count;
+    } catch {
+      return juejinRemoteNotifCount || 0;
+    } finally {
+      juejinNotifPollInFlight = false;
+    }
+  }
+
+  function startJuejinNotificationPolling() {
+    if (juejinNotifPollTimer) clearInterval(juejinNotifPollTimer);
+    juejinNotifPollTimer = setInterval(() => {
+      pollJuejinNotificationsOnce();
+    }, 45000);
+  }
+
   /* ============================== V2EX 未读通知后台静默轮询 ============================== */
 
   let v2exNotifPollTimer = null;
@@ -53127,7 +53233,11 @@ ${replySectionGuide}
     }
 
     if (IS_JUEJIN) {
+      setTimeout(() => {
+        pollJuejinNotificationsOnce();
+      }, 800);
       startJuejinTopicPolling();
+      startJuejinNotificationPolling();
     }
 
     if (IS_ZHIHU) {

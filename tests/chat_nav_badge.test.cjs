@@ -16792,3 +16792,89 @@ test("Test 218: Zhihu client discovery removes arbitrary function wrapping and p
     "fetchZhihuRecommendList must follow paging.next and avoid repeatedly re-fetching /hot HTML every page"
   );
 });
+
+test("Test 219: Juejin notification badge ignores non-numeric/generic .badge-count noise and loads get_message notifications cleanly", async () => {
+  const vm = require("node:vm");
+  const start = scriptContent.indexOf("  let juejinRemoteNotifCount = null;");
+  const end = scriptContent.indexOf("  function syncRail() {", start);
+  const fetchStart = scriptContent.indexOf("  async function fetchJuejinNotificationsList(");
+  const fetchEnd = scriptContent.indexOf("  async function loadJuejinList(", fetchStart);
+  assert.ok(start > 0 && end > start && fetchStart > 0 && fetchEnd > fetchStart, "must locate Juejin notif count & list helpers");
+
+  const code = [
+    scriptContent.slice(start, end),
+    scriptContent.slice(fetchStart, fetchEnd)
+  ].join("\n");
+
+  const fakeElements = {
+    ".main-header .notification-count, .nav-item.notification .count, .nav-item.notification .badge, a[href*='/notification'] .count, a[href*='/notification'] .badge": [
+      { textContent: "消息", hasAttribute: () => false, _style: { display: "inline", visibility: "visible" } },
+      { textContent: "9", hasAttribute: () => true, _style: { display: "inline", visibility: "visible" } },
+      { textContent: "5", hasAttribute: () => false, _style: { display: "none", visibility: "visible" } }
+    ]
+  };
+
+  const ctx = {
+    IS_ZHIHU: false,
+    IS_V2EX: false,
+    IS_JUEJIN: true,
+    notificationCountOverride: null,
+    lastKnownRawNotifCount: 0,
+    location: { pathname: "/pins" },
+    document: {
+      querySelectorAll(sel) {
+        if (sel.includes(".notification-item")) return [{ id: "wrong_pin" }];
+        return fakeElements[sel] || [];
+      },
+      querySelector() { return null; }
+    },
+    getComputedStyle: (el) => el._style || {},
+    juejinApi: async (path) => {
+      if (path.includes("message_type=1")) {
+        return {
+          data: [{
+            message_id: "m1",
+            message_type: 1,
+            ctime: 1700000100,
+            user_info: { user_name: "TesterA" },
+            target_info: { msg_id: "777", content: "沸点正文" },
+            content: "回复了你"
+          }],
+          has_more: false
+        };
+      }
+      return { data: [], has_more: false };
+    },
+    mapJuejinMessageToTopic: (msg) => ({
+      id: String(msg.target_info.msg_id),
+      dedup_key: String(msg.message_id),
+      created_at: new Date(msg.ctime * 1000).toISOString()
+    }),
+    extractJuejinNotificationsFromDoc: () => { throw new Error("must not extract DOM .list-item when not on /notification"); },
+    fetch: async () => ({ ok: false }),
+    encodeURIComponent,
+    Number,
+    Set,
+    Promise
+  };
+  vm.runInNewContext(`${code}\nthis.getUnreadNotificationCount = getUnreadNotificationCount;\nthis.extractJuejinUnreadCount = extractJuejinUnreadCount;\nthis.fetchJuejinNotificationsList = fetchJuejinNotificationsList;\nthis.setRemoteCount = (v) => { juejinRemoteNotifCount = v; };`, ctx);
+
+  // 1. Non-numeric "消息", hidden attribute, and display:none elements must NOT yield a false positive 1/9/5
+  assert.strictEqual(ctx.getUnreadNotificationCount(), 0, "must return 0 instead of turning '消息' or hidden badges into 1");
+
+  // 2. extractJuejinUnreadCount handles both numeric and categorized object count payloads
+  assert.strictEqual(ctx.extractJuejinUnreadCount({ count: 4 }), 4);
+  assert.strictEqual(ctx.extractJuejinUnreadCount({ count: { 1: 2, 3: 1, 4: 0 } }), 3);
+  assert.strictEqual(ctx.extractJuejinUnreadCount({ count: 0 }), 0);
+
+  // 3. Authoritative server count overrides stale DOM
+  ctx.setRemoteCount(0);
+  assert.strictEqual(ctx.getUnreadNotificationCount(), 0);
+  ctx.setRemoteCount(2);
+  assert.strictEqual(ctx.getUnreadNotificationCount(), 2);
+
+  // 4. fetchJuejinNotificationsList queries get_message without scraping /pins DOM .list-item
+  const notifRes = await ctx.fetchJuejinNotificationsList("0");
+  assert.strictEqual(notifRes.topics.length, 1, "must load notifications from get_message API");
+  assert.strictEqual(notifRes.topics[0].id, "777");
+});
