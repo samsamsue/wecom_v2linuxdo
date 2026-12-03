@@ -18001,3 +18001,145 @@ test("Linux.do initial mount hydrates preloaded topics, recovers empty DOM, and 
   await assert.rejects(() => ctx.api("/latest.json", { timeoutMs: 25 }), /请求超时/);
   assert.ok(scriptContent.includes("savedRoute && isTopicPath(savedRoute.path)"), "savedRoute restore must guard against non-topic root path loops");
 });
+
+// Test 233: V2EX loadOlderPosts inserts previous page before 400+ replies even when #1 OP is in .wecom-thread-node and preserves v2exMaxPage
+test("V2EX loadOlderPosts from floor 400+ inserts earlier page before existing tail and preserves v2exMinPage/v2exMaxPage", async () => {
+  const vm = require("node:vm");
+  const syncStart = scriptContent.indexOf("  function postNumberOf(");
+  const syncEnd = scriptContent.indexOf("  function syncV2exPaginationFooter(", syncStart);
+  const pageStart = scriptContent.indexOf("  let lastPaginationTime =");
+  const pageEnd = scriptContent.indexOf("  function streamIndexOf(", pageStart);
+  assert.ok(syncStart > 0 && syncEnd > syncStart && pageStart > 0 && pageEnd > pageStart, "must locate syncRenderedWindow and loadOlderPosts/loadNewerPosts");
+
+  // Track exact DOM order inside .wecom-chat-body
+  const opNode = {
+    className: "wecom-thread-node",
+    dataset: { postNumber: "1" },
+    scrollTopDelta: 0,
+    insertedAfterEnd: [],
+    closest(sel) { return sel === ".wecom-thread-node" ? opNode : null; },
+    insertAdjacentHTML(pos, html) {
+      assert.strictEqual(pos, "afterend", "must insert after OP node, never beforeend");
+      const ids = [...String(html).matchAll(/data-post-number="(\d+)"/g)].map((m) => Number(m[1]));
+      const idx = body.nodes.indexOf(opNode);
+      body.nodes.splice(idx + 1, 0, ...ids.map((n) => ({ postNumber: n, dataset: { postNumber: String(n), postId: String(n * 10) } })));
+      body.scrollHeight += ids.length * 100;
+      firstTailNode._top += ids.length * 100;
+    },
+    get nextElementSibling() {
+      const idx = body.nodes.indexOf(opNode);
+      return body.nodes[idx + 1] || null;
+    }
+  };
+  const opMsg = {
+    className: "wecom-msg",
+    dataset: { postNumber: "1", postId: "900" },
+    nextSibling: null, // Inside .wecom-thread-node, opEl.nextSibling is null!
+    closest(sel) { return sel === ".wecom-thread-node" ? opNode : null; }
+  };
+  const firstTailNode = {
+    postNumber: 402,
+    dataset: { postNumber: "402", postId: "4020" },
+    _top: 250,
+    getBoundingClientRect() { return { top: this._top }; }
+  };
+  const body = {
+    scrollTop: 40,
+    scrollHeight: 5000,
+    nodes: [
+      opNode,
+      firstTailNode,
+      { postNumber: 451, dataset: { postNumber: "451", postId: "4510" } }
+    ],
+    querySelector(sel) {
+      if (sel === ".wecom-msg[data-post-number='1']") return opMsg;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === ".wecom-msg[data-post-number]") {
+        return [{ dataset: { postNumber: "1", postId: "900" } }, ...body.nodes.slice(1)];
+      }
+      return [];
+    },
+    insertAdjacentHTML(pos) {
+      throw new Error(`Unexpected body.insertAdjacentHTML(${pos}) when opNode exists!`);
+    }
+  };
+
+  const fetchedPages = [];
+  const ctx = {
+    IS_V2EX: true,
+    IS_JUEJIN: false,
+    IS_ZHIHU: false,
+    IS_LINUXDO: false,
+    rateLimitCooldownUntil: 0,
+    document: { querySelector: (sel) => (sel === ".wecom-chat-body" ? body : null) },
+    chatState: {
+      topicId: 112233,
+      loading: false,
+      v2exPage: 5,
+      v2exMinPage: 5,
+      v2exMaxPage: 5,
+      v2exHasMore: true,
+      hasOlder: true,
+      hasNewer: true,
+      renderedFirstIdx: 0,
+      renderedLastIdx: 2,
+      renderedLastNumber: 451,
+      stream: [900, 4020, 4510],
+      postsByNumber: new Map([
+        [1, { id: 900, post_number: 1 }],
+        [402, { id: 4020, post_number: 402 }],
+        [451, { id: 4510, post_number: 451 }]
+      ])
+    },
+    getCurrentUsername: () => "tester",
+    streamIndexOf: (id) => ctx.chatState.stream.findIndex((c) => String(c) === String(id)),
+    rememberChatPosts: (posts) => {
+      for (const p of posts) ctx.chatState.postsByNumber.set(p.post_number, p);
+    },
+    renderBubbles: (posts) => posts.map((p) => `<div class="wecom-msg" data-post-number="${p.post_number}" data-post-id="${p.id}"></div>`).join(""),
+    hydrateChatImages: () => {},
+    syncV2exPaginationFooter: () => {},
+    syncChatFloatNav: () => {},
+    setCachedTopic: () => {},
+    appendFreshPosts: (posts) => {
+      for (const p of posts) {
+        body.nodes.push({ postNumber: p.post_number, dataset: { postNumber: String(p.post_number), postId: String(p.id) } });
+      }
+    },
+    fetchV2exTopicHtml: async (_tid, _sig, page) => {
+      fetchedPages.push(page);
+      if (page === 4) {
+        return { post_stream: { posts: [{ id: 900, post_number: 1 }, { id: 3020, post_number: 302 }, { id: 4010, post_number: 401 }] }, v2ex_has_more: true };
+      }
+      if (page === 6) {
+        return { post_stream: { posts: [{ id: 900, post_number: 1 }, { id: 5020, post_number: 502 }] }, v2ex_has_more: false };
+      }
+      return { post_stream: { posts: [] }, v2ex_has_more: false };
+    },
+    Date, Number, String, Boolean, Array, Math, Set, Map, Promise, console
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(syncStart, syncEnd)}\n${scriptContent.slice(pageStart, pageEnd)}\nthis.loadOlderPosts = loadOlderPosts;\nthis.loadNewerPosts = loadNewerPosts;`,
+    ctx
+  );
+
+  // Scroll UP at floor 400+ -> fetches page 4
+  await ctx.loadOlderPosts();
+  assert.deepStrictEqual(fetchedPages, [4]);
+  assert.strictEqual(ctx.chatState.v2exMinPage, 4);
+  assert.strictEqual(ctx.chatState.v2exMaxPage, 5, "must keep v2exMaxPage at 5");
+  assert.strictEqual(ctx.chatState.v2exPage, 5, "must not regress v2exPage below max loaded page");
+  const orderAfterOlder = body.nodes.map((n) => n.postNumber || Number(n.dataset.postNumber));
+  assert.deepStrictEqual(orderAfterOlder, [1, 302, 401, 402, 451], "floors 302..401 must precede 402..451");
+  assert.ok(body.scrollTop > 40, "scrollTop must shift down to stay anchored on floor 402");
+
+  // Scroll DOWN -> loadNewerPosts fetches page 6 (not page 5!)
+  await new Promise((r) => setTimeout(r, 650));
+  await ctx.loadNewerPosts();
+  assert.deepStrictEqual(fetchedPages, [4, 6], "loadNewerPosts must advance from v2exMaxPage (5 -> 6)");
+  const finalOrder = body.nodes.map((n) => n.postNumber || Number(n.dataset.postNumber));
+  assert.deepStrictEqual(finalOrder, [1, 302, 401, 402, 451, 502]);
+});

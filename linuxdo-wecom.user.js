@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.106
+// @version      0.8.107
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25915,7 +25915,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.106";
+  const SCRIPT_VERSION = "0.8.107";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -39221,6 +39221,8 @@ ${replySectionGuide}
     title: "",
     replyTotal: 0,
     v2exPage: 1,
+    v2exMinPage: 1,
+    v2exMaxPage: 1,
     v2exHasMore: false,
     v2exLoadingPage: false,
     topicBookmarked: false,
@@ -49172,7 +49174,8 @@ ${replySectionGuide}
         posts,
         stream: posts.map((post) => post.id)
       },
-      v2ex_page: Number(secondPage?.v2ex_page) || 2,
+      v2ex_min_page: Math.min(Number(firstPage?.v2ex_min_page || firstPage?.v2ex_page) || 1, Number(secondPage?.v2ex_min_page || secondPage?.v2ex_page) || 1),
+      v2ex_page: Math.max(Number(firstPage?.v2ex_page) || 1, Number(secondPage?.v2ex_page) || 1),
       v2ex_has_more: Boolean(secondPage?.v2ex_has_more),
       total_pages: Math.max(Number(firstPage?.total_pages) || 0, Number(secondPage?.total_pages) || 0),
       total_replies: Number(firstPage?.total_replies) || Number(secondPage?.total_replies) || Math.max(0, posts.length - 1)
@@ -49566,6 +49569,9 @@ ${replySectionGuide}
       chatState.stream = [];
       chatState.hasOlder = false;
       chatState.hasNewer = false;
+      chatState.v2exPage = 1;
+      chatState.v2exMinPage = 1;
+      chatState.v2exMaxPage = 1;
       chatState.zhihuArticleCursor = "";
       chatState.zhihuArticlePage = 1;
       chatState.lastJumpScrollTop = null;
@@ -49646,7 +49652,9 @@ ${replySectionGuide}
         0
       );
       chatState.hasOlder = chatState.renderedFirstIdx > 0;
-      chatState.v2exPage = Number(data.v2ex_page) || 1;
+      chatState.v2exMinPage = Number(data.v2ex_min_page || data.v2ex_page) || 1;
+      chatState.v2exMaxPage = Number(data.v2ex_page) || 1;
+      chatState.v2exPage = chatState.v2exMaxPage;
       chatState.v2exHasMore = Boolean(data.v2ex_has_more);
       chatState.juejinCursor = data.juejin_cursor;
       chatState.juejinHasMore = Boolean(data.juejin_has_more);
@@ -49919,8 +49927,9 @@ ${replySectionGuide}
     chatState.renderedLastIdx = last;
     chatState.renderedLastNumber = maxNumber;
     if (IS_V2EX) {
+      const minPage = Number(chatState.v2exMinPage || chatState.v2exPage) || 1;
       chatState.hasNewer = Boolean(chatState.v2exHasMore);
-      chatState.hasOlder = (Number(chatState.v2exPage) > 1 && !chatState.postsByNumber.has(2)) || first > 0;
+      chatState.hasOlder = (minPage > 1 && !chatState.postsByNumber.has(2)) || first > 0;
     } else {
       chatState.hasOlder = first > 0;
       chatState.hasNewer = last < chatState.stream.length - 1;
@@ -51557,32 +51566,60 @@ ${replySectionGuide}
     if (Date.now() - lastPaginationTime < PAGINATION_THROTTLE_MS) return;
     lastPaginationTime = Date.now();
     if (IS_V2EX) {
-      const currentPage = Number(chatState.v2exPage) || 1;
-      if (currentPage <= 1 || chatState.postsByNumber.has(2)) return;
-      const prevPage = currentPage - 1;
+      const currentMinPage = Number(chatState.v2exMinPage || chatState.v2exPage) || 1;
+      if (currentMinPage <= 1 || chatState.postsByNumber.has(2)) return;
+      const prevPage = currentMinPage - 1;
       chatState.loading = true;
       const body = document.querySelector(".wecom-chat-body");
       try {
         const data = await fetchV2exTopicHtml(chatState.topicId, null, prevPage);
         const posts = (data?.post_stream?.posts || []).filter((post) => postNumberOf(post) > 1);
         const fresh = posts.filter((post) => !chatState.postsByNumber.has(postNumberOf(post)));
+        chatState.v2exMinPage = prevPage;
+        if (!chatState.v2exMaxPage) {
+          chatState.v2exMaxPage = Math.max(Number(chatState.v2exPage) || 1, currentMinPage);
+          chatState.v2exPage = chatState.v2exMaxPage;
+        }
         if (body && fresh.length) {
           const prevHeight = body.scrollHeight;
           const prevTop = body.scrollTop;
-          rememberChatPosts(fresh);
-          chatState.stream = fresh.map((p) => p.id).concat(chatState.stream);
-          chatState.v2exPage = prevPage;
           const opEl = body.querySelector(".wecom-msg[data-post-number='1']");
+          const opNode = opEl ? (opEl.closest?.(".wecom-thread-node") || opEl) : null;
+          const firstReplyBefore = opNode ? opNode.nextElementSibling : body.firstElementChild;
+          const prevReplyTop = firstReplyBefore && typeof firstReplyBefore.getBoundingClientRect === "function"
+            ? firstReplyBefore.getBoundingClientRect().top
+            : null;
+          rememberChatPosts(fresh);
+          const freshIds = fresh.map((p) => p.id);
+          const opPost = chatState.postsByNumber?.get(1);
+          if (opPost && chatState.stream.length && String(chatState.stream[0]) === String(opPost.id)) {
+            chatState.stream = [chatState.stream[0], ...freshIds, ...chatState.stream.slice(1)];
+          } else {
+            chatState.stream = freshIds.concat(chatState.stream);
+          }
           const html = renderBubbles(fresh, getCurrentUsername(), { flat: true });
-          if (opEl && opEl.nextSibling) {
-            opEl.insertAdjacentHTML("afterend", html);
-          } else if (opEl) {
-            body.insertAdjacentHTML("beforeend", html);
+          if (opNode) {
+            opNode.insertAdjacentHTML("afterend", html);
           } else {
             body.insertAdjacentHTML("afterbegin", html);
           }
           hydrateChatImages(body);
-          body.scrollTop += body.scrollHeight - prevHeight;
+          const nextReplyTop = firstReplyBefore && typeof firstReplyBefore.getBoundingClientRect === "function"
+            ? firstReplyBefore.getBoundingClientRect().top
+            : null;
+          if (prevReplyTop != null && nextReplyTop != null && Math.abs(nextReplyTop - prevReplyTop) >= 0.5) {
+            body.scrollTop = Math.max(0, prevTop + (nextReplyTop - prevReplyTop));
+          } else {
+            body.scrollTop = Math.max(0, prevTop + (body.scrollHeight - prevHeight));
+          }
+          syncRenderedWindow(body);
+          if (typeof syncV2exPaginationFooter === "function") {
+            syncV2exPaginationFooter(body, false);
+          }
+          if (typeof syncChatFloatNav === "function") {
+            syncChatFloatNav(body);
+          }
+        } else if (body) {
           syncRenderedWindow(body);
         }
       } catch (err) {
@@ -51773,7 +51810,7 @@ ${replySectionGuide}
     }
     if (IS_V2EX) {
       const body = document.querySelector(".wecom-chat-body");
-      const nextPage = (Number(chatState.v2exPage) || 1) + 1;
+      const nextPage = (Number(chatState.v2exMaxPage || chatState.v2exPage) || 1) + 1;
       chatState.loading = true;
       syncV2exPaginationFooter(body, true);
       try {
@@ -51784,6 +51821,7 @@ ${replySectionGuide}
           chatState.stream = chatState.stream.concat(fresh.map((post) => post.id));
           appendFreshPosts(fresh, body, { scroll: false, flat: true });
         }
+        chatState.v2exMaxPage = nextPage;
         chatState.v2exPage = nextPage;
         chatState.v2exHasMore = Boolean(data?.v2ex_has_more) && posts.length > 0;
         chatState.hasNewer = chatState.v2exHasMore;
@@ -52261,7 +52299,7 @@ ${replySectionGuide}
     v2exLastPollTime = Date.now();
 
     try {
-      const currentPage = Number(chatState.v2exPage) || 1;
+      const currentPage = Number(chatState.v2exMaxPage || chatState.v2exPage) || 1;
       const res = await fetch(`/t/${topicId}?p=${currentPage}`, {
         credentials: "same-origin",
         cache: "no-cache"
@@ -52370,7 +52408,8 @@ ${replySectionGuide}
       }
 
       if (nextPageData) {
-        chatState.v2exPage = nextPageData.v2ex_page;
+        chatState.v2exMaxPage = Math.max(currentPage, Number(nextPageData.v2ex_page) || currentPage);
+        chatState.v2exPage = chatState.v2exMaxPage;
         chatState.v2exHasMore = Boolean(nextPageData.v2ex_has_more);
         chatState.hasNewer = chatState.v2exHasMore;
         setCachedTopic(`${topicId}_p${nextPageData.v2ex_page}`, nextPageData);
