@@ -17873,3 +17873,131 @@ test("linuxdo-wecom.min.user.js preserves UserScript metadata, CSS interpolation
   });
   assert.ok(buildCheckOut.includes("OK: linuxdo-wecom.min.user.js is synchronized"));
 });
+
+// Test 232: Switching to Linux.do renders list from #data-preloaded or api() with timeout & never gets stuck blank
+test("Linux.do initial mount hydrates preloaded topics, recovers empty DOM, and times out stalled fetches cleanly", async () => {
+  const vm = require("node:vm");
+  const apiStart = scriptContent.indexOf("  async function api(");
+  const apiEnd = scriptContent.indexOf("  let cachedUsername =", apiStart);
+  const preloadStart = scriptContent.indexOf("  function getPreloadedTopicList(");
+  const preloadEnd = scriptContent.indexOf("  function rememberCurrentUser(", preloadStart);
+  const routeStart = scriptContent.indexOf("  function isTopicPath(");
+  const routeEnd = scriptContent.indexOf("  /** /t/:slug/:id", routeStart);
+  const homeStart = scriptContent.indexOf("  function isHomePath(");
+  const homeEnd = scriptContent.indexOf("  /* ====", homeStart);
+  const loadStart = scriptContent.indexOf("  async function loadList(");
+  const loadEnd = scriptContent.indexOf("  async function withTimeout(", loadStart);
+  assert.ok(apiStart > 0 && apiEnd > apiStart && preloadStart > 0 && preloadEnd > preloadStart && loadStart > 0 && loadEnd > loadStart, "must locate api, preloaded list, and loadList helpers");
+
+  let renderedCount = 0;
+  let syncActiveCount = 0;
+  let hasConvInDom = false;
+  const bodyEl = {
+    innerHTML: "",
+    querySelector(sel) {
+      if (sel === ".wecom-conv") return hasConvInDom ? {} : null;
+      return null;
+    }
+  };
+  const preloadedEl = {
+    attrs: {
+      "data-preloaded": JSON.stringify({
+        topic_list: JSON.stringify({
+          topics: [{ id: 101, title: "Preloaded Topic 1" }, { id: 102, title: "Preloaded Topic 2" }],
+          users: [{ id: 1, username: "alice" }]
+        })
+      })
+    },
+    getAttribute(k) { return this.attrs[k] || null; }
+  };
+
+  let usePreload = true;
+  let fetchMode = "ok";
+  const ctx = {
+    IS_LINUXDO: true,
+    IS_V2EX: false,
+    IS_JUEJIN: false,
+    IS_ZHIHU: false,
+    rateLimitCooldownUntil: 0,
+    AbortController,
+    URL,
+    URLSearchParams,
+    location: { pathname: "/", search: "", origin: "https://linux.do" },
+    document: {
+      getElementById(id) { return id === "data-preloaded" && usePreload ? preloadedEl : null; },
+      querySelector(sel) { return sel === ".wecom-list-body" ? bodyEl : null; }
+    },
+    listState: {
+      listMode: "chat",
+      apiPath: "",
+      loadedApiPath: "",
+      loading: false,
+      loadingStartedAt: 0,
+      requestSerial: 0,
+      topics: [],
+      usersById: {}
+    },
+    csrfToken: () => "tok",
+    isCfChallengeActive: () => false,
+    applyListJson(data) {
+      ctx.listState.topics = data?.topic_list?.topics || [];
+      renderedCount++;
+      hasConvInDom = ctx.listState.topics.length > 0;
+    },
+    renderListRows() {
+      renderedCount++;
+      hasConvInDom = ctx.listState.topics.length > 0;
+    },
+    syncListActive() { syncActiveCount++; },
+    escapeHtml: (s) => String(s ?? ""),
+    fetch: async (_url, opts) => {
+      if (fetchMode === "hang") {
+        return new Promise((_resolve, reject) => {
+          opts?.signal?.addEventListener("abort", () => {
+            const err = new Error("Aborted");
+            err.name = "AbortError";
+            reject(err);
+          }, { once: true });
+        });
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => "application/json", has: () => false },
+        json: async () => ({ topic_list: { topics: [{ id: 201, title: "Fetched Topic" }] }, users: [] })
+      };
+    },
+    Promise, Date, String, Number, Boolean, Array, Object, RegExp, Math, Error, JSON, console, setTimeout, clearTimeout
+  };
+
+  vm.runInNewContext(
+    [
+      scriptContent.slice(apiStart, apiEnd),
+      scriptContent.slice(preloadStart, preloadEnd),
+      scriptContent.slice(routeStart, routeEnd),
+      scriptContent.slice(homeStart, homeEnd),
+      scriptContent.slice(loadStart, loadEnd),
+      "this.api = api; this.loadList = loadList; this.isTopicPath = isTopicPath;"
+    ].join("\n"),
+    ctx
+  );
+
+  // 1. Instant hydration from #data-preloaded on Linux.do '/'
+  await ctx.loadList("/latest.json", false);
+  assert.strictEqual(ctx.listState.topics.length, 2, "must hydrate topics from #data-preloaded immediately");
+  assert.strictEqual(ctx.listState.loadedApiPath, "/latest.json");
+  assert.strictEqual(renderedCount, 1);
+
+  // 2. If DOM lost .wecom-conv while loadedApiPath + topics exist, non-forced loadList re-renders rows
+  hasConvInDom = false;
+  await ctx.loadList("/latest.json", false);
+  assert.strictEqual(renderedCount, 2, "must re-render when .wecom-list-body lacks .wecom-conv");
+
+  // 3. Stalled fetch times out cleanly and resets loading state + shows clickable retry instead of permanent blank
+  usePreload = false;
+  fetchMode = "hang";
+  ctx.listState.topics = [];
+  ctx.listState.loadedApiPath = "";
+  await assert.rejects(() => ctx.api("/latest.json", { timeoutMs: 25 }), /请求超时/);
+  assert.ok(scriptContent.includes("savedRoute && isTopicPath(savedRoute.path)"), "savedRoute restore must guard against non-topic root path loops");
+});

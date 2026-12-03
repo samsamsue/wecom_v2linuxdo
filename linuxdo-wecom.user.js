@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.105
+// @version      0.8.106
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -1350,45 +1350,70 @@
       ...(token && IS_LINUXDO ? { "X-CSRF-Token": token } : {}),
       ...(options.headers || {})
     };
-    const resp = await fetch(path, {
-      credentials: "same-origin",
-      ...options,
-      headers
-    });
-    const contentType = resp.headers.get("content-type") || "";
-    const isHtml = contentType.includes("text/html");
-    const isCfMitigated = resp.headers.has("cf-mitigated") || resp.headers.has("cf-ray");
-    const isCfActive = typeof isCfChallengeActive === "function" ? isCfChallengeActive() : false;
-    const isCfChallenge = (resp.status === 403 || resp.status === 429 || resp.status === 503) &&
-      (isHtml || isCfMitigated || isCfActive);
+    const timeoutMs = Number(options.timeoutMs) || 10000;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const onCallerAbort = () => controller?.abort();
+    if (options.signal && controller) {
+      if (options.signal.aborted) controller.abort();
+      else options.signal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+    const timer = controller && timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const fetchOpts = {
+        credentials: "same-origin",
+        ...options,
+        headers,
+        ...(controller ? { signal: controller.signal } : {})
+      };
+      delete fetchOpts.timeoutMs;
+      const resp = await fetch(path, fetchOpts);
+      const contentType = resp.headers.get("content-type") || "";
+      const isHtml = contentType.includes("text/html");
+      const isCfMitigated = resp.headers.has("cf-mitigated") || resp.headers.has("cf-ray");
+      const isCfActive = typeof isCfChallengeActive === "function" ? isCfChallengeActive() : false;
+      const isCfChallenge = (resp.status === 403 || resp.status === 429 || resp.status === 503) &&
+        (isHtml || isCfMitigated || isCfActive);
 
-    if (isCfChallenge || (isHtml && !resp.ok)) {
-      rateLimitCooldownUntil = Date.now() + 15000;
-      const err = new Error(`触发 Cloudflare 人机验证盾 (HTTP ${resp.status})`);
-      err.status = resp.status;
-      err.isCloudflare = true;
-      throw err;
+      if (isCfChallenge || (isHtml && !resp.ok)) {
+        rateLimitCooldownUntil = Date.now() + 15000;
+        const err = new Error(`触发 Cloudflare 人机验证盾 (HTTP ${resp.status})`);
+        err.status = resp.status;
+        err.isCloudflare = true;
+        throw err;
+      }
+      if (resp.status === 429) {
+        rateLimitCooldownUntil = Date.now() + 15000;
+        const err = new Error("HTTP 429 (访问频率受限)");
+        err.status = 429;
+        err.isRateLimit = true;
+        throw err;
+      }
+      if (!resp.ok) {
+        const err = new Error(`HTTP ${resp.status}`);
+        err.status = resp.status;
+        throw err;
+      }
+      if (isHtml) {
+        rateLimitCooldownUntil = Date.now() + 15000;
+        const err = new Error("触发 Cloudflare 人机验证盾");
+        err.status = 429;
+        err.isCloudflare = true;
+        throw err;
+      }
+      return resp.json();
+    } catch (error) {
+      if (error?.name === "AbortError" && !options.signal?.aborted) {
+        const err = new Error("请求超时");
+        err.isTimeout = true;
+        throw err;
+      }
+      throw error;
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (options.signal && controller) {
+        options.signal.removeEventListener("abort", onCallerAbort);
+      }
     }
-    if (resp.status === 429) {
-      rateLimitCooldownUntil = Date.now() + 15000;
-      const err = new Error("HTTP 429 (访问频率受限)");
-      err.status = 429;
-      err.isRateLimit = true;
-      throw err;
-    }
-    if (!resp.ok) {
-      const err = new Error(`HTTP ${resp.status}`);
-      err.status = resp.status;
-      throw err;
-    }
-    if (isHtml) {
-      rateLimitCooldownUntil = Date.now() + 15000;
-      const err = new Error("触发 Cloudflare 人机验证盾");
-      err.status = 429;
-      err.isCloudflare = true;
-      throw err;
-    }
-    return resp.json();
   }
 
   let cachedUsername = null;
@@ -1491,6 +1516,35 @@
         if (siteData?.categories?.length) return siteData.categories;
         if (parsed.categories) {
           return typeof parsed.categories === "string" ? JSON.parse(parsed.categories) : parsed.categories;
+        }
+      }
+    } catch { /* ignore */ }
+    return null;
+  }
+
+  function getPreloadedTopicList(apiPath) {
+    if (!IS_LINUXDO || typeof document === "undefined") return null;
+    try {
+      const element = document.getElementById("data-preloaded");
+      const raw = element?.getAttribute("data-preloaded") || element?.textContent;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const normApi = normalizeListApiPath(apiPath || "/latest.json");
+      const normCur = normalizeListApiPath(listApiForPath(location.pathname, location.search));
+      if (normApi !== normCur) return null;
+      const listSlug = normApi.replace(/^\/+/, "").split(/[/?]/)[0] || "latest";
+      const candidates = [
+        parsed[`topic_list_${listSlug}`],
+        parsed.topic_list,
+        parsed[apiPath],
+        parsed[normApi]
+      ];
+      for (const item of candidates) {
+        if (!item) continue;
+        const obj = typeof item === "string" ? JSON.parse(item) : item;
+        const topics = obj?.topic_list?.topics || obj?.topics;
+        if (Array.isArray(topics) && topics.length > 0) {
+          return obj?.topic_list ? obj : { topic_list: obj, users: obj.users || [] };
         }
       }
     } catch { /* ignore */ }
@@ -25861,7 +25915,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.105";
+  const SCRIPT_VERSION = "0.8.106";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -38829,19 +38883,50 @@ ${replySectionGuide}
     // 用列表 API 做缓存键：进帖子时 pathname 会变，但不应重拉会话列表
     const normApi = normalizeListApiPath(apiPath);
     if (!force && normalizeListApiPath(listState.loadedApiPath) === normApi && listState.topics.length) {
-      syncListActive();
+      const listBody = document.querySelector(".wecom-list-body");
+      if (listBody && !listBody.querySelector(".wecom-conv")) {
+        renderListRows();
+      } else {
+        syncListActive();
+      }
       return;
     }
-    if (!force && listState.loading && normalizeListApiPath(listState.apiPath) === normApi) return;
+    const isStaleLoading = Boolean(listState.loadingStartedAt && (Date.now() - listState.loadingStartedAt > 12000));
+    if (!force && listState.loading && !isStaleLoading && normalizeListApiPath(listState.apiPath) === normApi) return;
+    if (!force && !listState.topics.length && typeof getPreloadedTopicList === "function") {
+      const preloadedData = getPreloadedTopicList(apiPath);
+      if (preloadedData?.topic_list?.topics?.length) {
+        applyListJson(preloadedData, false);
+        listState.loadedApiPath = apiPath;
+        return;
+      }
+    }
     const requestSerial = ++listState.requestSerial;
     listState.loading = true;
+    listState.loadingStartedAt = Date.now();
     listState.apiPath = apiPath;
+    const preBody = document.querySelector(".wecom-list-body");
+    if (preBody && !preBody.querySelector(".wecom-conv")) {
+      preBody.innerHTML = '<div class="wecom-list-status">正在加载列表…</div>';
+    }
     try {
       const data = await api(apiPath);
       if (requestSerial !== listState.requestSerial) return;
       listState.loading = false;
+      listState.loadingStartedAt = 0;
       applyListJson(data, false);
-      listState.loadedApiPath = apiPath;
+      const loadedTopics = data?.topic_list?.topics;
+      if (Array.isArray(loadedTopics) && loadedTopics.length > 0) {
+        listState.loadedApiPath = apiPath;
+      } else {
+        listState.loadedApiPath = "";
+        const emptyBody = document.querySelector(".wecom-list-body");
+        if (emptyBody && !emptyBody.querySelector(".wecom-conv")) {
+          emptyBody.innerHTML = '<div class="wecom-list-status is-clickable">暂无话题，点击重试</div>';
+          const retryEl = emptyBody.querySelector(".wecom-list-status");
+          if (retryEl) retryEl.onclick = () => loadList(apiPath, true);
+        }
+      }
     } catch (error) {
       if (requestSerial !== listState.requestSerial) return;
       console.error("[linuxdo-wecom] list load failed", { apiPath, error });
@@ -38852,7 +38937,7 @@ ${replySectionGuide}
         (typeof isCfChallengeActive === "function" && isCfChallengeActive()) ||
         Boolean(document.querySelector("iframe[src*='challenges.cloudflare.com']"))
       );
-      if (body) {
+      if (body && !body.querySelector(".wecom-conv")) {
         if (isCf) {
           body.innerHTML = `
             <div class="wecom-list-status wecom-list-status-cf is-clickable" style="padding:16px 12px;text-align:center;line-height:1.6;">
@@ -38874,11 +38959,16 @@ ${replySectionGuide}
             }
           }, 3000);
         } else {
-          body.innerHTML = `<div class="wecom-list-status">列表加载失败：${escapeHtml(reason)}</div>`;
+          body.innerHTML = `<div class="wecom-list-status is-clickable">列表加载失败：${escapeHtml(reason)}，点击重试</div>`;
+          const retryEl = body.querySelector(".wecom-list-status");
+          if (retryEl) retryEl.onclick = () => loadList(apiPath, true);
         }
       }
     } finally {
-      if (requestSerial === listState.requestSerial) listState.loading = false;
+      if (requestSerial === listState.requestSerial) {
+        listState.loading = false;
+        listState.loadingStartedAt = 0;
+      }
     }
   }
 
@@ -43461,7 +43551,7 @@ ${replySectionGuide}
     const body = document.querySelector(".wecom-chat-body");
     if (!body) return;
     delete body.dataset.topicId;
-    if (body.dataset.state === "empty") return;
+    if (body.dataset.state === "empty" && body.querySelector(".wecom-chat-empty")) return;
     body.dataset.state = "empty";
     const title = document.querySelector(".wecom-chat-title");
     const sub = document.querySelector(".wecom-chat-sub");
@@ -53397,7 +53487,11 @@ ${replySectionGuide}
     if (isTopic) {
       // 进帖子：保留当前会话列表，只更新选中态 + 加载右栏
       if (listState.topics.length && listState.apiPath) {
-        syncListActive();
+        if (document.querySelector(".wecom-list-body") && !document.querySelector(".wecom-list-body .wecom-conv")) {
+          renderListRows();
+        } else {
+          syncListActive();
+        }
       } else {
         loadList(listState.apiPath || (IS_ZHIHU ? "/" : (IS_JUEJIN ? "/pins/recommended" : (IS_V2EX ? "/?tab=all" : "/latest.json"))), false);
       }
@@ -53427,7 +53521,7 @@ ${replySectionGuide}
         try {
           wasCfInProgress = sessionStorage.getItem("wecom_cf_in_progress") === "1";
         } catch {}
-        if (savedRoute && (hasCfParam || wasCfInProgress || (Date.now() - savedRoute.time < 35000 && !chatState.topicId))) {
+        if (savedRoute && isTopicPath(savedRoute.path) && (hasCfParam || wasCfInProgress || (Date.now() - savedRoute.time < 35000 && !chatState.topicId))) {
           try { sessionStorage.removeItem("wecom_cf_in_progress"); } catch {}
           console.info("[linuxdo-wecom] 检测到 Cloudflare 盾后页面回到首页，正在自动恢复此前浏览的话题:", savedRoute);
           cleanCloudflareUrlParams();
@@ -53437,8 +53531,11 @@ ${replySectionGuide}
         }
       }
       const currentListApi = listApiForPath(pathname, location.search);
+      const hasRenderedConv = Boolean(document.querySelector(".wecom-list-body .wecom-conv"));
       if (normalizeListApiPath(listState.loadedApiPath) !== normalizeListApiPath(currentListApi) || !listState.topics.length) {
         loadList(currentListApi, false);
+      } else if (!hasRenderedConv && !listState.loading) {
+        renderListRows();
       }
       if (isNotif && chatState.topicId) {
         // 用户当前正在浏览帖子，打开通知绝不关闭或重置当前聊天窗口
@@ -54127,6 +54224,16 @@ ${replySectionGuide}
       scheduleApply();
     } else {
       document.addEventListener("DOMContentLoaded", scheduleApply, { once: true });
+    }
+    window.addEventListener("load", scheduleApply, { once: true });
+    if (IS_LINUXDO) {
+      setTimeout(() => {
+        if (getViewMode() === "native" || otherThemeActive() || isCfChallengeActive()) return;
+        const listBody = document.querySelector(".wecom-list-body");
+        if (listBody && !listBody.querySelector(".wecom-conv") && !listState.loading && (isHomePath(location.pathname) || isTopicPath(location.pathname))) {
+          scheduleApply();
+        }
+      }, 600);
     }
     if (IS_JUEJIN || IS_ZHIHU) {
       setTimeout(scheduleApply, 50);
