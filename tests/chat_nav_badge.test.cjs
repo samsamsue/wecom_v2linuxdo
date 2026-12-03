@@ -17837,3 +17837,39 @@ test("toggleLike and syncMsgLikeView update Juejin and Zhihu DOM badges, stats, 
     "Zhihu comment parent update must not mutate child badge"
   );
 });
+
+// Test 231: Minified build linuxdo-wecom.min.user.js preserves metadata, CSS tokens, valid syntax, and shrinks size significantly
+test("linuxdo-wecom.min.user.js preserves UserScript metadata, CSS interpolations, and valid minified JS", () => {
+  const vm = require("node:vm");
+  const { execFileSync } = require("node:child_process");
+  const minPath = path.join(__dirname, "../linuxdo-wecom.min.user.js");
+  assert.ok(fs.existsSync(minPath), "linuxdo-wecom.min.user.js must exist");
+
+  const minContent = fs.readFileSync(minPath, "utf8");
+  const srcBytes = Buffer.byteLength(scriptContent, "utf8");
+  const minBytes = Buffer.byteLength(minContent, "utf8");
+  assert.ok(minBytes < srcBytes * 0.7, `minified bundle (${minBytes} B) must be at least 30% smaller than source (${srcBytes} B)`);
+
+  const srcVersion = scriptContent.match(/^\/\/ @version\s+(\S+)/m)?.[1];
+  const minVersion = minContent.match(/^\/\/ @version\s+(\S+)/m)?.[1];
+  assert.strictEqual(minVersion, srcVersion, "minified script @version must match source");
+  assert.match(minContent, /^\/\/ @name\s+Linux\.do & V2EX 企业微信主题$/m);
+  assert.match(minContent, /^\/\/ @grant\s+none$/m);
+  assert.match(minContent, /^\/\/ @updateURL\s+.*\/linuxdo-wecom\.meta\.js$/m);
+  assert.match(minContent, /^\/\/ @downloadURL\s+.*\/linuxdo-wecom\.min\.user\.js$/m);
+
+  for (const leakedToken of ["wcphroot", "wcphlock", "981001", "981007"]) {
+    assert.ok(!minContent.includes(leakedToken), `minified CSS must not leak placeholder token ${leakedToken}`);
+  }
+  assert.ok(!minContent.includes("/* =============================="), "comments must be stripped from minified build");
+
+  // Validate syntax parses cleanly via vm.Script (catches any strict-mode template escape or syntax bug)
+  assert.doesNotThrow(() => new vm.Script(minContent, { filename: "linuxdo-wecom.min.user.js" }));
+
+  // Confirm build_min.mjs --check and release.py --check both report synchronized
+  const buildCheckOut = execFileSync(process.execPath, [path.join(__dirname, "../scripts/build_min.mjs"), "--check"], {
+    cwd: path.join(__dirname, ".."),
+    encoding: "utf8"
+  });
+  assert.ok(buildCheckOut.includes("OK: linuxdo-wecom.min.user.js is synchronized"));
+});

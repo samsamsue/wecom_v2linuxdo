@@ -4,7 +4,7 @@
 
 - 作者：**Richy**
 - 当前版本：**0.8.105**
-- 用户脚本：[`linuxdo-wecom.user.js`](linuxdo-wecom.user.js)
+- 用户脚本：[`linuxdo-wecom.user.js`](linuxdo-wecom.user.js)（[压缩版 `linuxdo-wecom.min.user.js`](linuxdo-wecom.min.user.js)）
 - 脚本元数据：[`linuxdo-wecom.meta.js`](linuxdo-wecom.meta.js)
 - 许可证：MIT
 
@@ -174,8 +174,10 @@ node --test tests/*.test.cjs
 ```text
 linuxdo-wecom-ui/
 ├─ linuxdo-wecom.user.js       # 核心用户脚本（涵盖企微全套视图、交互与 API 桥接）
+├─ linuxdo-wecom.min.user.js   # 代码与内嵌样式压缩产物（由 build_min.mjs / release.py 自动同步）
 ├─ linuxdo-wecom.meta.js       # 轻量级元数据检查文件（用于脚本管理器自动更新）
 ├─ scripts/
+│  ├─ build_min.mjs           # JS 与内嵌 CSS 压缩构建脚本
 │  └─ release.py              # 版本自动化发布与元数据校验同步脚本
 ├─ snapshot/
 │  ├─ linuxdo-wecom-preview.png # 主界面高清全景截图

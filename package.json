@@ -1,0 +1,12 @@
+{
+  "name": "linuxdo-wecom-ui",
+  "private": true,
+  "description": "Linux.do, V2EX, Juejin & Zhihu WeCom desktop theme userscript",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "build:min": "node scripts/build_min.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

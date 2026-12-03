@@ -3,9 +3,15 @@
 import argparse
 from pathlib import Path
 import re
+import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_build_min(*flags):
+    cmd = ["node", str(ROOT / "scripts" / "build_min.mjs"), *flags]
+    return subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
 
 
 def main():
@@ -31,14 +37,26 @@ def main():
     files = {script_path: source, ROOT / "linuxdo-wecom.meta.js": metadata, readme_path: readme}
     if args.check:
         stale = [path.name for path, content in files.items() if not path.exists() or path.read_text(encoding="utf-8") != content]
+        min_check = run_build_min("--check")
+        if min_check.returncode != 0:
+            stale.append("linuxdo-wecom.min.user.js")
         if stale:
-            parser.exit(1, "Out of sync: " + ", ".join(stale) + "\nRun python scripts/release.py to synchronize.\n")
+            detail = (min_check.stderr or min_check.stdout or "").strip()
+            msg = "Out of sync: " + ", ".join(stale) + "\nRun python scripts/release.py to synchronize.\n"
+            if detail and "linuxdo-wecom.min.user.js" in stale:
+                msg = detail + "\n" + msg
+            parser.exit(1, msg)
         print(f"OK: release {version} is synchronized")
         return
     for path, content in files.items():
         with path.open("w", encoding="utf-8", newline="\n") as output:
             output.write(content)
-    print(f"Prepared {version}: " + ", ".join(path.name for path in files))
+    min_build = run_build_min()
+    if min_build.returncode != 0:
+        parser.exit(min_build.returncode, (min_build.stderr or min_build.stdout or "Failed to build linuxdo-wecom.min.user.js\n"))
+    if min_build.stdout:
+        print(min_build.stdout.strip())
+    print(f"Prepared {version}: " + ", ".join(path.name for path in files) + ", linuxdo-wecom.min.user.js")
     print("Review and push these files together to main. No commit or push was performed.")
 
 
