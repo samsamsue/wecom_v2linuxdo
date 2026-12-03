@@ -18143,3 +18143,20 @@ test("V2EX loadOlderPosts from floor 400+ inserts earlier page before existing t
   const finalOrder = body.nodes.map((n) => n.postNumber || Number(n.dataset.postNumber));
   assert.deepStrictEqual(finalOrder, [1, 302, 401, 402, 451, 502]);
 });
+
+// Test 234: .wecom-platform-dropdown disables horizontal scrollbars via overflow-x: hidden and box-sizing constraints
+test("wecom-platform-dropdown prevents horizontal scrollbars cleanly", () => {
+  const start = scriptContent.indexOf("    .wecom-platform-dropdown {");
+  const end = scriptContent.indexOf("    .wecom-platform-dropdown-title {", start);
+  assert.ok(start > 0 && end > start, "must locate .wecom-platform-dropdown CSS block");
+  const cssBlock = scriptContent.slice(start, end);
+  assert.match(cssBlock, /overflow-x:\s*hidden;/, "dropdown must explicitly set overflow-x: hidden");
+  assert.match(cssBlock, /overflow-y:\s*auto;/, "dropdown must keep overflow-y: auto");
+  assert.match(cssBlock, /height:\s*0;/, "webkit scrollbar must force zero horizontal track height");
+  const itemStart = scriptContent.indexOf("    .wecom-platform-item {", end);
+  const itemEnd = scriptContent.indexOf("    .wecom-platform-item:hover {", itemStart);
+  assert.ok(itemStart > 0 && itemEnd > itemStart, "must locate .wecom-platform-item CSS block");
+  const itemBlock = scriptContent.slice(itemStart, itemEnd);
+  assert.match(itemBlock, /box-sizing:\s*border-box;/, "platform item must use border-box to prevent width overflow");
+  assert.match(itemBlock, /max-width:\s*100%;/, "platform item must constrain max-width to 100%");
+});

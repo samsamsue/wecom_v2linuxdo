@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.107
+// @version      0.8.108
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -13405,10 +13405,13 @@
       position: absolute;
       top: calc(100% + 6px);
       right: 0;
-      min-width: 224px;
+      min-width: 232px;
+      max-width: min(280px, calc(100vw - 24px));
       max-height: calc(100vh - 70px);
+      overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
+      scrollbar-width: thin;
       background: var(--wc-surface-0, #FFFFFF);
       border-radius: 8px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
@@ -13422,6 +13425,7 @@
     }
     .wecom-platform-dropdown::-webkit-scrollbar {
       width: 5px;
+      height: 0;
     }
     .wecom-platform-dropdown::-webkit-scrollbar-thumb {
       background: rgba(0, 0, 0, 0.16);
@@ -13442,6 +13446,8 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+      width: 100%;
+      min-width: 0;
     }
     .wecom-chat-tools .wecom-platform-dropdown .wecom-chat-more-item,
     .wecom-platform-dropdown .wecom-chat-more-item {
@@ -13513,6 +13519,10 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       padding: 8px 10px;
       border-radius: 6px;
       cursor: pointer;
@@ -25915,7 +25925,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.107";
+  const SCRIPT_VERSION = "0.8.108";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
