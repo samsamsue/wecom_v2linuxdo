@@ -18237,3 +18237,133 @@ test("replyTargetLabel and showTargetedReply display userDisplayName matching bu
   ctx.zhihuCommentThreadState.active = true;
   assert.strictEqual(ctx.replyTargetLabel(1), "回复 评论作者A · #1");
 });
+
+// Test 236: Composer live Markdown preview detects syntax, renders safe rich HTML (light/dark CSS + unclosed fences), and supports Alt+M / toolbar toggle & dismiss
+test("composer live Markdown preview renders safely and manages auto/manual/dismiss states", () => {
+  const vm = require("node:vm");
+  const escStart = scriptContent.indexOf("  function escapeHtml(");
+  const escEnd = scriptContent.indexOf("\n  function ", escStart + 25);
+  const helperStart = scriptContent.indexOf("  const MD_PREVIEW_MODE_KEY =");
+  const helperEnd = scriptContent.indexOf("  function updateComposeSendState(", helperStart);
+  assert.ok(escStart > 0 && escEnd > escStart && helperStart > 0 && helperEnd > helperStart, "must locate Markdown preview helpers");
+
+  const storage = new Map();
+  let inputVal = "";
+  let caretEnd = 0;
+  let lastHint = "";
+  const classSet = new Set();
+  const attrs = new Map();
+  const previewBody = { innerHTML: "", scrollTop: 0, scrollHeight: 120, clientHeight: 120 };
+  const previewBox = { hidden: true };
+  const chatBody = { scrollTop: 900, scrollHeight: 1000, clientHeight: 100 };
+  const mdBtn = {
+    classList: { toggle: (name, on) => (on ? classSet.add(name) : classSet.delete(name)) },
+    setAttribute: (k, v) => attrs.set(k, v)
+  };
+  const input = {
+    get value() { return inputVal; },
+    set value(v) { inputVal = v; caretEnd = v.length; },
+    get selectionEnd() { return caretEnd; },
+    focus() {}
+  };
+
+  const ctx = {
+    composerBridgeState: { mdPreviewMode: null, mdPreviewDismissed: false },
+    composeUi: () => ({ input, preview: previewBox, previewBody, mdPreviewBtn: mdBtn }),
+    flashComposeHint: (msg) => { lastHint = msg; },
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v))
+    },
+    document: {
+      querySelector: (sel) => (sel === ".wecom-chat-body" ? chatBody : null)
+    },
+    requestAnimationFrame: (fn) => fn(),
+    String, Number, Boolean, Math, Array, RegExp
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(escStart, escEnd)}\n${scriptContent.slice(helperStart, helperEnd)}\n` +
+    `this.hasComposerMarkdownSyntax = hasComposerMarkdownSyntax;\n` +
+    `this.renderComposerMarkdownPreview = renderComposerMarkdownPreview;\n` +
+    `this.syncComposerMarkdownPreview = syncComposerMarkdownPreview;\n` +
+    `this.toggleComposerMarkdownPreview = toggleComposerMarkdownPreview;\n` +
+    `this.dismissComposerMarkdownPreview = dismissComposerMarkdownPreview;\n` +
+    `this.getComposerMarkdownPreviewMode = getComposerMarkdownPreviewMode;`,
+    ctx
+  );
+
+  // 1. Plain chat does not trigger auto-preview; Markdown syntax triggers auto-preview immediately
+  assert.strictEqual(ctx.hasComposerMarkdownSyntax("今天深圳雾霾挺严重的"), false);
+  assert.strictEqual(ctx.hasComposerMarkdownSyntax("https://v2ex.com/t/123"), false);
+  assert.strictEqual(ctx.hasComposerMarkdownSyntax("## 深圳这几天雾霾好像挺严重的"), true);
+  assert.strictEqual(ctx.hasComposerMarkdownSyntax("```js\nconst a = 1"), true);
+  assert.strictEqual(ctx.hasComposerMarkdownSyntax("- [x] 完成"), true);
+
+  input.value = "普通聊天";
+  assert.strictEqual(ctx.syncComposerMarkdownPreview(), false);
+  assert.strictEqual(previewBox.hidden, true);
+  assert.strictEqual(classSet.has("is-active"), false);
+
+  input.value = "## 标题测试\n\n> 引用 **加粗** 与 `a_b`\n\n```js\nconst x = 1;";
+  assert.strictEqual(ctx.syncComposerMarkdownPreview(), true);
+  assert.strictEqual(previewBox.hidden, false);
+  assert.strictEqual(classSet.has("is-active"), true);
+  assert.strictEqual(attrs.get("aria-pressed"), "true");
+  assert.ok(previewBody.innerHTML.includes("<h2>标题测试</h2>"));
+  assert.ok(previewBody.innerHTML.includes("<blockquote><p>引用 <strong>加粗</strong> 与 <code>a_b</code></p></blockquote>"));
+  assert.ok(previewBody.innerHTML.includes('<span class="wecom-preview-code-lang">js</span><code>const x = 1;</code>'));
+
+  // 2. Table, task list, nested quote, image dimension strip, bare URL underscore preservation, and XSS blocking
+  const richMd = [
+    "| 项目 | 状态 |",
+    "| :--- | ---: |",
+    "| Markdown | **就绪** |",
+    "",
+    "- [ ] 待办",
+    "- [x] 已完成",
+    "",
+    "> 外层",
+    ">> 内层",
+    "",
+    "![截图|640x360](https://example.com/a_b.png) [**官网**](https://example.com/path_name)",
+    "https://example.com/a_b_c [bad](javascript:alert(1)) <script>alert(1)</script>"
+  ].join("\n");
+  const richHtml = ctx.renderComposerMarkdownPreview(richMd);
+  assert.ok(richHtml.includes('<div class="wecom-preview-table-wrap"><table><thead><tr><th style="text-align:left">项目</th><th style="text-align:right">状态</th></tr></thead>'));
+  assert.ok(richHtml.includes('<li class="wecom-preview-task"><span class="wecom-preview-checkbox is-checked" aria-hidden="true">✓</span>已完成</li>'));
+  assert.ok(richHtml.includes("<blockquote><p>外层</p>\n<blockquote><p>内层</p></blockquote></blockquote>"));
+  assert.ok(richHtml.includes('<img src="https://example.com/a_b.png" alt="截图">'));
+  assert.ok(richHtml.includes('<a href="https://example.com/path_name" target="_blank" rel="noopener noreferrer"><strong>官网</strong></a>'));
+  assert.ok(richHtml.includes('<a href="https://example.com/a_b_c" target="_blank" rel="noopener noreferrer">https://example.com/a_b_c</a>'));
+  assert.ok(!richHtml.includes("<em>"), "underscores inside URLs must not become <em>");
+  assert.ok(!richHtml.includes('href="javascript:'), "javascript: links must be blocked");
+  assert.ok(!richHtml.includes("<script>"), "raw HTML tags must be escaped");
+
+  // 3. Dismiss button hides current draft preview without disabling auto mode for next message
+  ctx.dismissComposerMarkdownPreview();
+  assert.strictEqual(previewBox.hidden, true);
+  assert.strictEqual(ctx.getComposerMarkdownPreviewMode(), "auto");
+  input.value = "";
+  ctx.syncComposerMarkdownPreview();
+  input.value = "**新的 Markdown**";
+  assert.strictEqual(ctx.syncComposerMarkdownPreview(), true);
+  assert.strictEqual(previewBox.hidden, false);
+
+  // 4. Toolbar toggle / Alt+M off while Markdown active, and on when empty
+  ctx.toggleComposerMarkdownPreview();
+  assert.strictEqual(previewBox.hidden, true);
+  assert.strictEqual(ctx.getComposerMarkdownPreviewMode(), "off");
+  assert.ok(lastHint.includes("Alt+M"));
+  input.value = "";
+  ctx.toggleComposerMarkdownPreview();
+  assert.strictEqual(previewBox.hidden, false);
+  assert.strictEqual(ctx.getComposerMarkdownPreviewMode(), "on");
+  assert.ok(previewBody.innerHTML.includes("wecom-compose-preview-empty"));
+
+  // 5. Ensure wiring in composer lifecycle and CSS blocks exist
+  assert.ok(scriptContent.includes('data-composer-action="mdPreview"') || scriptContent.includes('{ key: "mdPreview"'));
+  assert.ok(scriptContent.includes('.wecom-compose-preview {'));
+  assert.ok(scriptContent.includes('html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview {'));
+  assert.ok(scriptContent.includes('(event.key === "m" || event.key === "M")'));
+});

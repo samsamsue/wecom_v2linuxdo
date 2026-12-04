@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.109
+// @version      0.8.110
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -734,6 +734,7 @@
     copy: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" /><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2" /></svg>`,
     code: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4" /><path d="M17 8l4 4l-4 4" /><path d="M14 4l-4 16" /></svg>`,
     base64: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" /><path d="M7 8h2.5a1.5 1.5 0 0 1 1.5 1.5v0a1.5 1.5 0 0 1 -1.5 1.5h-2.5h2.5a1.5 1.5 0 0 1 1.5 1.5v0a1.5 1.5 0 0 1 -1.5 1.5h-2.5v-6" /><path d="M14 8h2a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1 -1.5 1.5h-2a1.5 1.5 0 0 1 -1.5 -1.5v-2a1.5 1.5 0 0 1 1.5 -1.5h3.5" /></svg>`,
+    markdown: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 15v-6l2 2l2 -2v6" /><path d="M14 13l2 2l2 -2m-2 2v-6" /></svg>`,
     trash: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0" /><path d="M10 11l0 6" /><path d="M14 11l0 6" /><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" /><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" /></svg>`,
     share: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3" /><circle cx="18" cy="6" r="3" /><circle cx="18" cy="18" r="3" /><line x1="8.7" y1="10.7" x2="15.3" y2="7.3" /><line x1="8.7" y1="13.3" x2="15.3" y2="16.7" /></svg>`,
     flag: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z" /><path d="M5 21v-7" /></svg>`,
@@ -15026,6 +15027,269 @@
       color: #F85149 !important;
     }
 
+    /* 输入框 Markdown 实时预览卡片 */
+    .wecom-composer-tools .wecom-icon-btn.is-active,
+    .wecom-composer-tools .wecom-icon-btn[aria-pressed="true"] {
+      color: #267EF0 !important;
+      background: rgba(38, 126, 240, 0.1) !important;
+    }
+    .wecom-composer-tools .wecom-icon-btn.is-active svg:not(.wecom-tool-arrow) {
+      stroke: #267EF0 !important;
+    }
+    .wecom-compose-preview {
+      background: #FFFFFF !important;
+      border: 1px solid #E6E7E8 !important;
+      border-radius: 6px !important;
+      margin: 0 0 8px 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+      box-sizing: border-box !important;
+    }
+    .wecom-compose-preview[hidden] {
+      display: none !important;
+    }
+    .wecom-compose-preview-head {
+      height: 28px !important;
+      padding: 0 12px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+      background: #F8FAFC !important;
+      border-bottom: 1px solid #ECEEF2 !important;
+      font-size: 11px !important;
+      color: #6C7075 !important;
+      flex-shrink: 0 !important;
+      user-select: none !important;
+    }
+    .wecom-compose-preview-meta {
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+    }
+    .wecom-compose-preview-badge {
+      display: inline-flex !important;
+      align-items: center !important;
+      padding: 1px 5px !important;
+      border-radius: 3px !important;
+      background: rgba(38, 126, 240, 0.12) !important;
+      color: #267EF0 !important;
+      font-weight: 600 !important;
+      font-size: 10px !important;
+      line-height: 1.3 !important;
+      letter-spacing: 0.02em !important;
+      flex-shrink: 0 !important;
+    }
+    .wecom-compose-preview-title {
+      font-weight: 600 !important;
+      color: #3E4247 !important;
+      flex-shrink: 0 !important;
+    }
+    .wecom-compose-preview-hint {
+      color: #8F959E !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+    .wecom-compose-preview-close {
+      border: none !important;
+      background: transparent !important;
+      color: #8F959E !important;
+      cursor: pointer !important;
+      font-size: 15px !important;
+      line-height: 1 !important;
+      padding: 2px 4px !important;
+      border-radius: 4px !important;
+      flex-shrink: 0 !important;
+      transition: color 0.12s ease, background 0.12s ease !important;
+    }
+    .wecom-compose-preview-close:hover {
+      color: #1F2329 !important;
+      background: rgba(0, 0, 0, 0.06) !important;
+    }
+    .wecom-compose-preview-body {
+      padding: 10px 14px !important;
+      max-height: 170px !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      font-size: 13.5px !important;
+      line-height: 1.6 !important;
+      color: #1F2329 !important;
+      word-break: break-word !important;
+      overflow-wrap: anywhere !important;
+      user-select: text !important;
+      box-sizing: border-box !important;
+    }
+    .wecom-compose-preview-body::-webkit-scrollbar {
+      width: 5px;
+    }
+    .wecom-compose-preview-body::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.14);
+      border-radius: 3px;
+    }
+    .wecom-compose-preview-empty {
+      color: #8F959E !important;
+      font-size: 12px !important;
+    }
+    .wecom-compose-preview-body > :first-child {
+      margin-top: 0 !important;
+    }
+    .wecom-compose-preview-body > :last-child {
+      margin-bottom: 0 !important;
+    }
+    .wecom-compose-preview-body p {
+      margin: 0 0 8px !important;
+    }
+    .wecom-compose-preview-body h1,
+    .wecom-compose-preview-body h2,
+    .wecom-compose-preview-body h3,
+    .wecom-compose-preview-body h4,
+    .wecom-compose-preview-body h5,
+    .wecom-compose-preview-body h6 {
+      font-size: 14px !important;
+      font-weight: 500 !important;
+      line-height: 1.5 !important;
+      margin: 8px 0 6px !important;
+      padding: 1px 0 1px 8px !important;
+      border-left: 3px solid var(--wc-accent, #267EF0) !important;
+      color: #1F2329 !important;
+      box-sizing: border-box !important;
+    }
+    .wecom-compose-preview-body h1::before,
+    .wecom-compose-preview-body h2::before,
+    .wecom-compose-preview-body h3::before,
+    .wecom-compose-preview-body h4::before,
+    .wecom-compose-preview-body h5::before,
+    .wecom-compose-preview-body h6::before {
+      color: var(--wc-accent, #267EF0);
+      font-weight: 600;
+      opacity: 0.85;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .wecom-compose-preview-body h1::before { content: "# "; }
+    .wecom-compose-preview-body h2::before { content: "## "; }
+    .wecom-compose-preview-body h3::before { content: "### "; }
+    .wecom-compose-preview-body h4::before,
+    .wecom-compose-preview-body h5::before,
+    .wecom-compose-preview-body h6::before { content: "#### "; }
+    .wecom-compose-preview-body blockquote {
+      margin: 6px 0 !important;
+      padding: 4px 10px !important;
+      border-left: 3px solid var(--wc-accent, #267EF0) !important;
+      background: rgba(51, 112, 255, 0.06) !important;
+      border-radius: 0 6px 6px 0 !important;
+      color: #4E5969 !important;
+    }
+    .wecom-compose-preview-body blockquote > :first-child { margin-top: 0 !important; }
+    .wecom-compose-preview-body blockquote > :last-child { margin-bottom: 0 !important; }
+    .wecom-compose-preview-body code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+      font-size: 12.5px !important;
+      background: rgba(0, 0, 0, 0.055) !important;
+      padding: 1px 5px !important;
+      border-radius: 4px !important;
+    }
+    .wecom-compose-preview-body pre {
+      margin: 6px 0 !important;
+      padding: 8px 10px !important;
+      border-radius: 6px !important;
+      background: #F4F5F7 !important;
+      border: 1px solid #EAECEF !important;
+      overflow-x: auto !important;
+      font-size: 12.5px !important;
+      line-height: 1.5 !important;
+      position: relative !important;
+    }
+    .wecom-compose-preview-body pre code {
+      background: transparent !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      font-size: inherit !important;
+      white-space: pre !important;
+    }
+    .wecom-compose-preview-body .wecom-preview-code-lang {
+      display: block !important;
+      font-size: 10px !important;
+      color: #8F959E !important;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+      margin-bottom: 3px !important;
+      text-transform: lowercase !important;
+      user-select: none !important;
+    }
+    .wecom-compose-preview-body ul,
+    .wecom-compose-preview-body ol {
+      margin: 4px 0 8px !important;
+      padding-left: 20px !important;
+    }
+    .wecom-compose-preview-body li {
+      margin-bottom: 2px !important;
+    }
+    .wecom-compose-preview-body li.wecom-preview-task {
+      list-style: none !important;
+      margin-left: -16px !important;
+    }
+    .wecom-compose-preview-body .wecom-preview-checkbox {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 13px !important;
+      height: 13px !important;
+      margin-right: 5px !important;
+      border: 1px solid #C9CDD4 !important;
+      border-radius: 3px !important;
+      font-size: 10px !important;
+      line-height: 1 !important;
+      vertical-align: -1px !important;
+      color: #FFFFFF !important;
+      background: #FFFFFF !important;
+    }
+    .wecom-compose-preview-body .wecom-preview-checkbox.is-checked {
+      background: #267EF0 !important;
+      border-color: #267EF0 !important;
+    }
+    .wecom-compose-preview-body hr {
+      border: none !important;
+      border-top: 1px solid #E5E7EB !important;
+      margin: 8px 0 !important;
+    }
+    .wecom-compose-preview-body a {
+      color: #267EF0 !important;
+      text-decoration: underline !important;
+    }
+    .wecom-compose-preview-body del {
+      color: #8F959E !important;
+    }
+    .wecom-compose-preview-body img {
+      max-width: 100% !important;
+      max-height: 140px !important;
+      border-radius: 6px !important;
+      object-fit: contain !important;
+      display: block !important;
+      margin: 4px 0 !important;
+    }
+    .wecom-compose-preview-body .wecom-preview-table-wrap {
+      overflow-x: auto !important;
+      margin: 6px 0 !important;
+    }
+    .wecom-compose-preview-body table {
+      border-collapse: collapse !important;
+      font-size: 12.5px !important;
+      min-width: 220px !important;
+      max-width: 100% !important;
+    }
+    .wecom-compose-preview-body th,
+    .wecom-compose-preview-body td {
+      border: 1px solid #E5E7EB !important;
+      padding: 4px 8px !important;
+    }
+    .wecom-compose-preview-body th {
+      background: #F7F8FA !important;
+      font-weight: 600 !important;
+    }
+
     /* V2EX 内置表情选择器 */
     .wecom-v2ex-emoji-picker {
       position: fixed;
@@ -17830,6 +18094,86 @@
     html.${ROOT_CLASS}.wecom-dark .wecom-send-btn:not(:disabled) {
       background: #267EF0 !important;
       color: #FFFFFF !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-composer-tools .wecom-icon-btn.is-active,
+    html.${ROOT_CLASS}.wecom-dark .wecom-composer-tools .wecom-icon-btn[aria-pressed="true"] {
+      color: #5BA2FF !important;
+      background: rgba(56, 139, 253, 0.16) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-composer-tools .wecom-icon-btn.is-active svg:not(.wecom-tool-arrow) {
+      stroke: #5BA2FF !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview {
+      background: #23272E !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-head {
+      background: rgba(255, 255, 255, 0.03) !important;
+      border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+      color: #9EA3A8 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-badge {
+      background: rgba(56, 139, 253, 0.2) !important;
+      color: #5BA2FF !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-title {
+      color: #D8DCE3 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-hint,
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-empty {
+      color: #80868B !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-close {
+      color: #80868B !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-close:hover {
+      color: #ECEFF4 !important;
+      background: rgba(255, 255, 255, 0.1) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body {
+      color: #ECEFF4 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body h1,
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body h2,
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body h3,
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body h4,
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body h5,
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body h6 {
+      color: #ECEFF4 !important;
+      border-left-color: #5BA2FF !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body blockquote {
+      background: rgba(56, 139, 253, 0.12) !important;
+      border-left-color: #5BA2FF !important;
+      color: #B4BCC6 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body code {
+      background: rgba(255, 255, 255, 0.1) !important;
+      color: #E2E8F0 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body pre {
+      background: #1A1D22 !important;
+      border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body hr {
+      border-top-color: rgba(255, 255, 255, 0.1) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body th,
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body td {
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body th {
+      background: rgba(255, 255, 255, 0.05) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body .wecom-preview-checkbox:not(.is-checked) {
+      background: #1A1D22 !important;
+      border-color: rgba(255, 255, 255, 0.25) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body a {
+      color: #5BA2FF !important;
     }
 
     /* Discourse Emoji 选择器 */
@@ -25925,7 +26269,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.109";
+  const SCRIPT_VERSION = "0.8.110";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -39263,7 +39607,9 @@ ${replySectionGuide}
     connectionSerial: 0,
     submitting: false,
     uploading: false,
-    drafts: new Map()
+    drafts: new Map(),
+    mdPreviewMode: null,
+    mdPreviewDismissed: false
   };
 
   const editState = {
@@ -40827,10 +41173,12 @@ ${replySectionGuide}
       !panel.querySelector(".wecom-watermark-panel") || !panel.querySelector(".wecom-image-input") ||
       !panel.querySelector('[data-composer-action="emoji"]') || !panel.querySelector('[data-composer-action="pic"]') ||
       !panel.querySelector('[data-composer-action="base64"]') ||
+      !panel.querySelector('[data-composer-action="mdPreview"]') ||
       !panel.querySelector('[data-composer-action="doc"]') || !panel.querySelector('[data-composer-action="apps"]') ||
       !panel.querySelector(".wecom-platform-switcher") || !panel.querySelector(".wecom-chat-more-btn") ||
       !panel.querySelector(".wecom-chat-avatar-toggle") ||
       !panel.querySelector(".wecom-chat-float-nav") ||
+      !panel.querySelector(".wecom-compose-preview") ||
       !panel.querySelector(".wecom-composer-bottom .wecom-compose-status"))) {
       panel.remove();
       panel = null;
@@ -40920,6 +41268,7 @@ ${replySectionGuide}
       { key: "cut", label: "截图", icon: ICONS.cut, arrow: true },
       { key: "pic", label: "发送图片", icon: ICONS.pic, arrow: true },
       { key: "base64", label: "插入字符转 Base64 (Alt+B)", icon: ICONS.base64, arrow: false },
+      { key: "mdPreview", label: "Markdown 实时预览 (Alt+M)", icon: ICONS.markdown, arrow: false },
       { key: "doc", label: "微文档", icon: ICONS.docLine, arrow: false },
       { key: "todo", label: "日程与待办", icon: ICONS.todoLine, arrow: true },
       { key: "folder", label: "发送文件", icon: ICONS.folder, arrow: true },
@@ -40928,7 +41277,7 @@ ${replySectionGuide}
       { key: "history", label: "聊天记录", icon: ICONS.historySearch, arrow: false }
     ];
     const toolsHtml = toolKeys.map(({ key, label, icon, arrow }) => {
-      const popup = key === "emoji" ? ' aria-haspopup="dialog" aria-expanded="false"' : "";
+      const popup = key === "emoji" ? ' aria-haspopup="dialog" aria-expanded="false"' : (key === "mdPreview" ? ' aria-pressed="false"' : "");
       const arrowHtml = arrow ? `<svg class="wecom-tool-arrow" width="6" height="4" viewBox="0 0 6 4" fill="currentColor"><path d="M0 0l3 4 3-4z"/></svg>` : "";
       const extraClass = arrow ? " has-arrow" : "";
       return `<button type="button" class="wecom-icon-btn${extraClass}" data-composer-action="${key}" title="${label}" aria-label="${label}"${popup}>${icon || ""}${arrowHtml}</button>`;
@@ -41130,6 +41479,17 @@ ${replySectionGuide}
         </div>
       </div>
       <div class="wecom-composer">
+        <div class="wecom-compose-preview" hidden aria-live="polite">
+          <div class="wecom-compose-preview-head">
+            <div class="wecom-compose-preview-meta">
+              <span class="wecom-compose-preview-badge">MD</span>
+              <span class="wecom-compose-preview-title">Markdown 实时预览</span>
+              <span class="wecom-compose-preview-hint">支持标题、加粗、代码、引用、列表、表格、链接与图片</span>
+            </div>
+            <button type="button" class="wecom-compose-preview-close" title="收起本次预览 (Alt+M)" aria-label="收起本次预览">×</button>
+          </div>
+          <div class="wecom-compose-preview-body"></div>
+        </div>
         <div class="wecom-composer-card">
           <div class="wecom-composer-tools">
             ${toolsHtml}
@@ -41361,6 +41721,7 @@ ${replySectionGuide}
       submitComposerFromUi(event);
     });
     panel.querySelector(".wecom-reply-cancel")?.addEventListener("click", cancelTargetedReply);
+    panel.querySelector(".wecom-compose-preview-close")?.addEventListener("click", dismissComposerMarkdownPreview);
     panel.querySelectorAll(".wecom-composer-tools .wecom-icon-btn").forEach((button) => {
       button.addEventListener("pointerdown", stopComposerPointer, true);
       button.addEventListener("mousedown", stopComposerPointer, true);
@@ -41372,6 +41733,7 @@ ${replySectionGuide}
       insertComposerInlineText("【快速会议】已发起会议，欢迎加入沟通\n");
     });
     updateComposeSendState();
+    syncComposerMarkdownPreview({ scrollToBottom: false });
   }
 
   function officialEmojiPickerDependencies() {
@@ -46188,6 +46550,8 @@ ${replySectionGuide}
         }
       }
       openBase64InsertDialog();
+    } else if (action === "mdPreview") {
+      toggleComposerMarkdownPreview();
     } else if (action === "cut") {
       flashComposeHint("提示：直接按 Ctrl+V 即可粘贴剪贴板截图", "info");
       if (input) input.focus({ preventScroll: true });
@@ -47258,8 +47622,398 @@ ${replySectionGuide}
       send: document.querySelector(".wecom-send-btn"),
       status: document.querySelector(".wecom-compose-status"),
       target: document.querySelector(".wecom-reply-target"),
-      typing: document.querySelector(".wecom-chat-typing-indicator")
+      typing: document.querySelector(".wecom-chat-typing-indicator"),
+      preview: document.querySelector(".wecom-compose-preview"),
+      previewBody: document.querySelector(".wecom-compose-preview-body"),
+      mdPreviewBtn: document.querySelector('[data-composer-action="mdPreview"]')
     };
+  }
+
+  const MD_PREVIEW_MODE_KEY = "linuxdo-wecom-md-preview-mode";
+
+  function getComposerMarkdownPreviewMode() {
+    if (composerBridgeState.mdPreviewMode) return composerBridgeState.mdPreviewMode;
+    try {
+      const saved = localStorage.getItem(MD_PREVIEW_MODE_KEY);
+      if (saved === "auto" || saved === "on" || saved === "off") {
+        composerBridgeState.mdPreviewMode = saved;
+        return saved;
+      }
+    } catch {}
+    composerBridgeState.mdPreviewMode = "auto";
+    return "auto";
+  }
+
+  function setComposerMarkdownPreviewMode(mode) {
+    const normalized = mode === "on" || mode === "off" ? mode : "auto";
+    composerBridgeState.mdPreviewMode = normalized;
+    try {
+      localStorage.setItem(MD_PREVIEW_MODE_KEY, normalized);
+    } catch {}
+    return normalized;
+  }
+
+  function sanitizePreviewUrl(url, { allowDataImage = false, allowMailto = false } = {}) {
+    const trimmed = String(url ?? "").trim().replace(/^<(.*)>$/, "$1");
+    if (!trimmed) return "";
+    if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+    if (/^https?:\/\/[^\s<>"']+$/i.test(trimmed)) return trimmed;
+    if (allowMailto && /^mailto:[^\s<>"']+$/i.test(trimmed)) return trimmed;
+    if (allowDataImage && /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+      return trimmed;
+    }
+    return "";
+  }
+
+  function hasComposerMarkdownSyntax(text) {
+    const src = String(text ?? "").replace(/\r\n?/g, "\n");
+    if (!src.trim()) return false;
+    if (/^[ \t]{0,3}#{1,6}[ \t]+\S/m.test(src)) return true;
+    if (/^[ \t]{0,3}>+[ \t]*\S/m.test(src)) return true;
+    if (/^[ \t]{0,3}(?:```|~~~)/m.test(src)) return true;
+    if (/^[ \t]{0,3}[-*+][ \t]+(?:\[[ xX]\][ \t]+)?\S/m.test(src)) return true;
+    if (/^[ \t]{0,3}\d+\.[ \t]+\S/m.test(src)) return true;
+    if (/^[ \t]{0,3}(?:---+|\*\*\*+|___+)[ \t]*$/m.test(src)) return true;
+    if (/^\|?.+\|.+\n[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(?:\|[ \t]*:?-{2,}:?[ \t]*)+\|?[ \t]*$/m.test(src)) return true;
+    if (/`[^`\n]+`/.test(src)) return true;
+    if (/\*\*[^*\s][^*\n]*\*\*|~~[^~\s][^~\n]*~~/.test(src)) return true;
+    if (/(?:^|[^\w\\])\*[^*\s][^*\n]*?\*(?=$|[^\w])/.test(src)) return true;
+    if (/!?\[[^\]\n]*\]\((?:https?:\/\/|\/|mailto:|data:image\/)[^)\s]+/i.test(src)) return true;
+    if (/\[quote=[^\]]+\][\s\S]*?\[\/quote\]/i.test(src)) return true;
+    return false;
+  }
+
+  function renderComposerMarkdownPreview(markdown) {
+    const source = String(markdown ?? "").replace(/\u0000/g, "").replace(/\r\n?/g, "\n");
+    if (!source.trim()) return "";
+
+    const blocks = [];
+    const putBlock = (html) => {
+      const idx = blocks.length;
+      blocks.push(html);
+      return `\u0000WCMDBLK_${idx}\u0000`;
+    };
+
+    const formatEmphasisEscaped = (escaped) => {
+      return escaped
+        .replace(/\*\*\*([^\s*](?:[^*\n]*?[^\s*])?)\*\*\*/g, "<strong><em>$1</em></strong>")
+        .replace(/\*\*([^\s*](?:[^*\n]*?[^\s*])?)\*\*/g, "<strong>$1</strong>")
+        .replace(/(^|[^\w])__([^\s_](?:[^_\n]*?[^\s_])?)__(?=$|[^\w])/g, "$1<strong>$2</strong>")
+        .replace(/~~([^\s~](?:[^~\n]*?[^\s~])?)~~/g, "<del>$1</del>")
+        .replace(/\*([^\s*](?:[^*\n]*?[^\s*])?)\*/g, "<em>$1</em>")
+        .replace(/(^|[^\w])_([^\s_](?:[^_\n]*?[^\s_])?)_(?=$|[^\w])/g, "$1<em>$2</em>");
+    };
+
+    const formatInline = (rawText) => {
+      const tokens = [];
+      const putToken = (html) => {
+        const idx = tokens.length;
+        tokens.push(html);
+        return `\u0000WCMDTOK_${idx}\u0000`;
+      };
+
+      let work = String(rawText ?? "");
+      // 1. 行内代码（先占位，避免内部符号被后续语法误解析）
+      work = work.replace(/``([^`\n]+?)``|`([^`\n]+?)`/g, (_, dbl, sgl) => {
+        const code = dbl != null ? dbl : sgl;
+        return putToken(`<code>${escapeHtml(code)}</code>`);
+      });
+      // 2. 反斜杠转义
+      work = work.replace(/\\([\\`*_{}[\]()#+\-.!~|>])/g, (_, ch) => putToken(escapeHtml(ch)));
+      // 3. 图片 ![alt](url)
+      work = work.replace(/!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"([^"\n]*)")?\)/g, (full, alt, url, title) => {
+        const safeUrl = sanitizePreviewUrl(url, { allowDataImage: true });
+        if (!safeUrl) return full;
+        const cleanAlt = String(alt || "").split("|")[0].trim();
+        const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
+        return putToken(`<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(cleanAlt)}"${titleAttr}>`);
+      });
+      // 4. 链接 [label](url)
+      work = work.replace(/\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"([^"\n]*)")?\)/g, (full, label, url, title) => {
+        const safeUrl = sanitizePreviewUrl(url, { allowMailto: true });
+        if (!safeUrl) return full;
+        const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
+        const labelHtml = formatInline(label);
+        return putToken(`<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"${titleAttr}>${labelHtml}</a>`);
+      });
+
+      // 5. HTML 转义剩余普通文本
+      let escaped = escapeHtml(work);
+      // 6. 自动识别裸 URL，占位防止 URL 内下划线被识别为斜体
+      escaped = escaped.replace(/(^|[\s(])(https?:\/\/[^\s<>"')\]]+)/g, (full, lead, rawUrl) => {
+        const clean = rawUrl.replace(/[.,;:!?]+$/, "");
+        const trailing = rawUrl.slice(clean.length);
+        return `${lead}${putToken(`<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>`)}${trailing}`;
+      });
+      // 7. 强调、删除线
+      escaped = formatEmphasisEscaped(escaped);
+      // 8. 还原占位符
+      return escaped.replace(/\u0000WCMDTOK_(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] ?? "");
+    };
+
+    // 先提取围栏代码块（含输入过程中尚未闭合的尾部围栏代码块）
+    let textWithPlaceholders = source.replace(
+      /^[ \t]{0,3}(```|~~~)([^\n]*)\n([\s\S]*?)(?:\n[ \t]{0,3}\1[ \t]*(?=\n|$)|$)/gm,
+      (_, _fence, lang, body) => {
+        const cleanLang = String(lang || "").trim().split(/\s+/)[0];
+        const langHtml = cleanLang ? `<span class="wecom-preview-code-lang">${escapeHtml(cleanLang)}</span>` : "";
+        return putBlock(`<pre>${langHtml}<code>${escapeHtml(body)}</code></pre>`);
+      }
+    );
+
+    // 提取 Discourse [quote="..."]...[/quote] 引用块
+    textWithPlaceholders = textWithPlaceholders.replace(
+      /\[quote="([^"]+)"\]\n?([\s\S]*?)\n?\[\/quote\]/gi,
+      (_, meta, quoteBody) => {
+        const author = String(meta || "").split(",")[0].trim();
+        const header = author ? `<p><strong>@${escapeHtml(author)}</strong></p>` : "";
+        return putBlock(`<blockquote>${header}${renderBlocks(quoteBody)}</blockquote>`);
+      }
+    );
+
+    function splitTableRow(line) {
+      let row = line.trim();
+      if (row.startsWith("|")) row = row.slice(1);
+      if (row.endsWith("|")) row = row.slice(0, -1);
+      return row.split("|").map((cell) => cell.trim());
+    }
+
+    function isTableSeparator(line) {
+      const trimmed = line.trim();
+      if (!trimmed.includes("|") && !/^:?-{2,}:?$/.test(trimmed)) return false;
+      const cells = splitTableRow(trimmed);
+      return cells.length >= 2 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+    }
+
+    function tableAlignments(sepLine) {
+      return splitTableRow(sepLine).map((cell) => {
+        const left = cell.startsWith(":");
+        const right = cell.endsWith(":");
+        if (left && right) return "center";
+        if (right) return "right";
+        return "left";
+      });
+    }
+
+    function renderBlocks(chunk) {
+      const lines = String(chunk ?? "").split("\n");
+      const out = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+        if (!trimmed) {
+          i += 1;
+          continue;
+        }
+
+        const blockToken = trimmed.match(/^\u0000WCMDBLK_(\d+)\u0000$/);
+        if (blockToken) {
+          out.push(blocks[Number(blockToken[1])] ?? "");
+          i += 1;
+          continue;
+        }
+
+        // 标题 # ~ ######
+        const headingMatch = line.match(/^[ \t]{0,3}(#{1,6})[ \t]+(.+)$/);
+        if (headingMatch) {
+          const level = headingMatch[1].length;
+          const headingText = headingMatch[2].replace(/[ \t]+#+[ \t]*$/, "");
+          out.push(`<h${level}>${formatInline(headingText)}</h${level}>`);
+          i += 1;
+          continue;
+        }
+
+        // 分割线
+        if (/^[ \t]{0,3}(?:(-[ \t]*){3,}|(\*[ \t]*){3,}|(_[ \t]*){3,})$/.test(line)) {
+          out.push("<hr>");
+          i += 1;
+          continue;
+        }
+
+        // 表格
+        if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+          const headers = splitTableRow(line);
+          const aligns = tableAlignments(lines[i + 1]);
+          i += 2;
+          const bodyRows = [];
+          while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+            bodyRows.push(splitTableRow(lines[i]));
+            i += 1;
+          }
+          const thHtml = headers
+            .map((h, idx) => `<th style="text-align:${aligns[idx] || "left"}">${formatInline(h)}</th>`)
+            .join("");
+          const trHtml = bodyRows
+            .map((row) => {
+              const cells = headers.map((_, idx) => {
+                const val = row[idx] ?? "";
+                return `<td style="text-align:${aligns[idx] || "left"}">${formatInline(val)}</td>`;
+              });
+              return `<tr>${cells.join("")}</tr>`;
+            })
+            .join("");
+          out.push(
+            `<div class="wecom-preview-table-wrap"><table><thead><tr>${thHtml}</tr></thead>` +
+            `${trHtml ? `<tbody>${trHtml}</tbody>` : ""}</table></div>`
+          );
+          continue;
+        }
+
+        // 引用块 >（支持连续多行与嵌套）
+        if (/^[ \t]{0,3}>/.test(line)) {
+          const quoteLines = [];
+          while (i < lines.length && /^[ \t]{0,3}>/.test(lines[i])) {
+            quoteLines.push(lines[i].replace(/^[ \t]{0,3}>[ \t]?/, ""));
+            i += 1;
+          }
+          out.push(`<blockquote>${renderBlocks(quoteLines.join("\n"))}</blockquote>`);
+          continue;
+        }
+
+        // 无序 / 任务列表
+        if (/^[ \t]{0,3}[-*+][ \t]+/.test(line)) {
+          const items = [];
+          while (i < lines.length && /^[ \t]{0,3}[-*+][ \t]+/.test(lines[i])) {
+            const itemRaw = lines[i].replace(/^[ \t]{0,3}[-*+][ \t]+/, "");
+            const taskMatch = itemRaw.match(/^\[( |x|X)\][ \t]+(.*)$/);
+            if (taskMatch) {
+              const checked = taskMatch[1].toLowerCase() === "x";
+              items.push(
+                `<li class="wecom-preview-task"><span class="wecom-preview-checkbox${checked ? " is-checked" : ""}" aria-hidden="true">${checked ? "✓" : ""}</span>${formatInline(taskMatch[2])}</li>`
+              );
+            } else {
+              items.push(`<li>${formatInline(itemRaw)}</li>`);
+            }
+            i += 1;
+          }
+          out.push(`<ul>${items.join("")}</ul>`);
+          continue;
+        }
+
+        // 有序列表
+        if (/^[ \t]{0,3}\d+\.[ \t]+/.test(line)) {
+          const items = [];
+          while (i < lines.length && /^[ \t]{0,3}\d+\.[ \t]+/.test(lines[i])) {
+            const itemRaw = lines[i].replace(/^[ \t]{0,3}\d+\.[ \t]+/, "");
+            items.push(`<li>${formatInline(itemRaw)}</li>`);
+            i += 1;
+          }
+          out.push(`<ol>${items.join("")}</ol>`);
+          continue;
+        }
+
+        // 普通段落：连续非块级行合并为 <p>...<br>...</p>
+        const paraLines = [];
+        while (i < lines.length) {
+          const cur = lines[i];
+          const curTrimmed = cur.trim();
+          if (!curTrimmed) break;
+          if (/^\u0000WCMDBLK_\d+\u0000$/.test(curTrimmed)) break;
+          if (/^[ \t]{0,3}#{1,6}[ \t]+\S/.test(cur)) break;
+          if (/^[ \t]{0,3}(?:(-[ \t]*){3,}|(\*[ \t]*){3,}|(_[ \t]*){3,})$/.test(cur)) break;
+          if (/^[ \t]{0,3}>/.test(cur)) break;
+          if (/^[ \t]{0,3}[-*+][ \t]+/.test(cur)) break;
+          if (/^[ \t]{0,3}\d+\.[ \t]+/.test(cur)) break;
+          if (cur.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) break;
+          paraLines.push(cur);
+          i += 1;
+        }
+        if (paraLines.length) {
+          out.push(`<p>${paraLines.map((l) => formatInline(l)).join("<br>")}</p>`);
+        }
+      }
+      return out.join("\n");
+    }
+
+    return renderBlocks(textWithPlaceholders);
+  }
+
+  function syncComposerMarkdownPreview({ scrollToBottom = true } = {}) {
+    const { input, preview, previewBody, mdPreviewBtn } = composeUi();
+    if (!input || !preview || !previewBody) return false;
+    const text = String(input.value || "");
+    if (!text.trim()) {
+      composerBridgeState.mdPreviewDismissed = false;
+    }
+    const mode = getComposerMarkdownPreviewMode();
+    const hasMd = hasComposerMarkdownSyntax(text);
+    const shouldShow =
+      mode === "on" ||
+      (mode === "auto" && hasMd && !composerBridgeState.mdPreviewDismissed);
+
+    if (mdPreviewBtn) {
+      mdPreviewBtn.classList.toggle("is-active", shouldShow);
+      mdPreviewBtn.setAttribute("aria-pressed", shouldShow ? "true" : "false");
+    }
+
+    const wasHidden = preview.hidden;
+    if (!shouldShow) {
+      preview.hidden = true;
+      return false;
+    }
+
+    const chatBody = document.querySelector(".wecom-chat-body");
+    const chatWasAtBottom = chatBody
+      ? (chatBody.scrollHeight - chatBody.scrollTop - chatBody.clientHeight < 64)
+      : false;
+    const previewWasAtBottom =
+      previewBody.scrollHeight - previewBody.scrollTop - previewBody.clientHeight < 28;
+    const caretAtEnd =
+      Number.isInteger(input.selectionEnd) && input.selectionEnd >= Math.max(0, text.length - 4);
+
+    if (text.trim()) {
+      previewBody.innerHTML = renderComposerMarkdownPreview(text);
+    } else {
+      previewBody.innerHTML = '<div class="wecom-compose-preview-empty">输入 Markdown 语法即可实时预览排版效果（例如 ## 标题、**加粗**、> 引用、`代码`、列表、表格）</div>';
+    }
+    preview.hidden = false;
+
+    if (scrollToBottom && (wasHidden || previewWasAtBottom || caretAtEnd)) {
+      previewBody.scrollTop = previewBody.scrollHeight;
+    }
+    if (wasHidden && chatBody && chatWasAtBottom) {
+      const alignBottom = () => {
+        chatBody.scrollTop = chatBody.scrollHeight;
+      };
+      alignBottom();
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(alignBottom);
+    }
+    return true;
+  }
+
+  function toggleComposerMarkdownPreview() {
+    const { input, preview } = composeUi();
+    if (!input || !preview) return;
+    const isCurrentlyOpen = !preview.hidden;
+    const hasMd = hasComposerMarkdownSyntax(input.value);
+    if (isCurrentlyOpen) {
+      if (hasMd) {
+        setComposerMarkdownPreviewMode("off");
+        flashComposeHint("已关闭 Markdown 实时预览（Alt+M 可重开）", "info");
+      } else {
+        setComposerMarkdownPreviewMode("auto");
+      }
+      composerBridgeState.mdPreviewDismissed = true;
+    } else {
+      composerBridgeState.mdPreviewDismissed = false;
+      setComposerMarkdownPreviewMode(hasMd ? "auto" : "on");
+    }
+    syncComposerMarkdownPreview({ scrollToBottom: true });
+    input.focus({ preventScroll: true });
+  }
+
+  function dismissComposerMarkdownPreview(event) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    const { input } = composeUi();
+    composerBridgeState.mdPreviewDismissed = true;
+    if (getComposerMarkdownPreviewMode() === "on") {
+      setComposerMarkdownPreviewMode("auto");
+    }
+    syncComposerMarkdownPreview({ scrollToBottom: false });
+    input?.focus({ preventScroll: true });
   }
 
   function updateComposeSendState() {
@@ -47432,6 +48186,7 @@ ${replySectionGuide}
     storeComposerDraft(input.value);
     if (composeUi().status?.classList.contains("error")) setComposeStatus("", "", false);
     updateComposeSendState();
+    syncComposerMarkdownPreview({ scrollToBottom: true });
     handleMentionInput(input);
     const correctTopic = nativeComposerMatchesTopic(chatState.topicId);
     const correctTarget = composerBridgeState.nativeReplyToPostNumber === composerBridgeState.replyToPostNumber;
@@ -47464,6 +48219,12 @@ ${replySectionGuide}
     if (event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "b" || event.key === "B")) {
       event.preventDefault();
       openBase64InsertDialog();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "m" || event.key === "M")) {
+      event.preventDefault();
+      toggleComposerMarkdownPreview();
       event.stopImmediatePropagation();
       return;
     }
@@ -47565,9 +48326,11 @@ ${replySectionGuide}
       composerBridgeState.nativeReplyToPostNumber = null;
     }
     hideTargetedReply();
+    composerBridgeState.mdPreviewDismissed = false;
     if (input) input.value = composerBridgeState.drafts.get(topicId) || "";
     setComposeStatus("", "", false);
     updateComposeSendState();
+    syncComposerMarkdownPreview({ scrollToBottom: false });
   }
 
   function setComposerPlaceholder(title) {
@@ -47847,7 +48610,9 @@ ${replySectionGuide}
     const requestedReply = composerBridgeState.replyToPostNumber;
     input.value = "";
     storeComposerDraft("");
+    composerBridgeState.mdPreviewDismissed = false;
     hideTargetedReply();
+    syncComposerMarkdownPreview({ scrollToBottom: false });
     clearNativeComposerDraft();
     composerBridgeState.nativeTopicId = null;
     composerBridgeState.nativeReplyToPostNumber = null;
