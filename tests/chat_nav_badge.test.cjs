@@ -18549,3 +18549,77 @@ test("chat content font-size limit setting gates preset h1-h6 styles behind html
   assert.ok(scriptContent.includes('setChatFontSizeLimitEnabled(!isChatFontSizeLimitEnabled());'));
   assert.ok(scriptContent.includes('document.documentElement.classList.toggle("wecom-chat-font-size-limit", isChatFontSizeLimitEnabled());'));
 });
+
+// Test 239: V2EX bare https://i.imgur.com/<id>.<ext> URLs auto-trigger Markdown live preview and render as images
+test("V2EX bare https://i.imgur.com image URLs with extensions trigger Markdown live preview and render as img", () => {
+  const vm = require("node:vm");
+  const escStart = scriptContent.indexOf("  function escapeHtml(");
+  const escEnd = scriptContent.indexOf("\n  function ", escStart + 25);
+  const helperStart = scriptContent.indexOf("  const MD_PREVIEW_MODE_KEY =");
+  const helperEnd = scriptContent.indexOf("  function updateComposeSendState(", helperStart);
+  assert.ok(escStart > 0 && escEnd > escStart && helperStart > 0 && helperEnd > helperStart, "must locate preview helpers");
+
+  let inputVal = "";
+  const previewBody = { innerHTML: "", scrollTop: 0, scrollHeight: 100, clientHeight: 100 };
+  const previewBox = { hidden: true };
+  const input = {
+    get value() { return inputVal; },
+    set value(v) { inputVal = v; },
+    get selectionEnd() { return inputVal.length; },
+    focus() {}
+  };
+
+  const makeCtx = (isV2ex) => {
+    const ctx = {
+      IS_V2EX: isV2ex,
+      composerBridgeState: { mdPreviewMode: null, mdPreviewDismissed: false },
+      composeUi: () => ({ input, preview: previewBox, previewBody, mdPreviewBtn: null }),
+      flashComposeHint: () => {},
+      localStorage: { getItem: () => null, setItem: () => {} },
+      document: { querySelector: () => null },
+      requestAnimationFrame: (fn) => fn(),
+      String, Number, Boolean, Math, Array, RegExp
+    };
+    vm.runInNewContext(
+      `${scriptContent.slice(escStart, escEnd)}\n${scriptContent.slice(helperStart, helperEnd)}\n` +
+      `this.isV2exBareImgurImageUrl = isV2exBareImgurImageUrl;\n` +
+      `this.hasComposerMarkdownSyntax = hasComposerMarkdownSyntax;\n` +
+      `this.renderComposerMarkdownPreview = renderComposerMarkdownPreview;\n` +
+      `this.syncComposerMarkdownPreview = syncComposerMarkdownPreview;`,
+      ctx
+    );
+    return ctx;
+  };
+
+  const v2ex = makeCtx(true);
+  const linuxdo = makeCtx(false);
+
+  // 1. Bare https://i.imgur.com/<id>.<ext> triggers preview ONLY on V2EX
+  assert.strictEqual(v2ex.hasComposerMarkdownSyntax("https://i.imgur.com/abc123.png"), true);
+  assert.strictEqual(v2ex.hasComposerMarkdownSyntax("看图：https://i.imgur.com/xyz_1.webp"), true);
+  assert.strictEqual(v2ex.hasComposerMarkdownSyntax("https://i.imgur.com/abc.jpg?w=800"), true);
+  assert.strictEqual(linuxdo.hasComposerMarkdownSyntax("https://i.imgur.com/abc123.png"), false);
+
+  // 2. Non-https, non-i.imgur.com, missing suffix, or non-image suffixes do NOT trigger preview
+  assert.strictEqual(v2ex.hasComposerMarkdownSyntax("http://i.imgur.com/abc123.png"), false);
+  assert.strictEqual(v2ex.hasComposerMarkdownSyntax("https://i.imgur.com/abc123"), false);
+  assert.strictEqual(v2ex.hasComposerMarkdownSyntax("https://i.imgur.com/abc123.html"), false);
+  assert.strictEqual(v2ex.hasComposerMarkdownSyntax("https://example.com/abc123.png"), false);
+
+  // 3. Rendering: V2EX renders bare https://i.imgur.com/*.ext as <img referrerpolicy="no-referrer">, while Linux.do keeps <a>
+  input.value = "看图：https://i.imgur.com/a_b.png";
+  previewBox.hidden = true;
+  assert.strictEqual(v2ex.syncComposerMarkdownPreview(), true);
+  assert.strictEqual(previewBox.hidden, false);
+  assert.ok(previewBody.innerHTML.includes('<img src="https://i.imgur.com/a_b.png" alt="Imgur 图片" referrerpolicy="no-referrer">'));
+  assert.ok(!previewBody.innerHTML.includes("<em>"), "underscore in Imgur filename must stay intact");
+
+  const linuxHtml = linuxdo.renderComposerMarkdownPreview("https://i.imgur.com/a_b.png");
+  assert.ok(linuxHtml.includes('<a href="https://i.imgur.com/a_b.png"'));
+  assert.ok(!linuxHtml.includes("<img"));
+
+  input.value = "https://i.imgur.com/test.png";
+  previewBox.hidden = true;
+  assert.strictEqual(linuxdo.syncComposerMarkdownPreview(), false);
+  assert.strictEqual(previewBox.hidden, true);
+});

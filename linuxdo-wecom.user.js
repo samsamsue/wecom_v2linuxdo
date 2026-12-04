@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.113
+// @version      0.8.114
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -26586,7 +26586,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.113";
+  const SCRIPT_VERSION = "0.8.114";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -48393,9 +48393,16 @@ ${replySectionGuide}
     return "";
   }
 
-  function hasComposerMarkdownSyntax(text) {
+  const V2EX_BARE_IMGUR_IMAGE_URL_RE = /(?:^|[\s(:：])(https:\/\/i\.imgur\.com\/[^\s<>"')\]]+\.(?:png|jpe?g|gif|webp|avif|bmp)(?:[?#][^\s<>"')\]]*)?)(?=$|[\s),.!?\]])/i;
+
+  function isV2exBareImgurImageUrl(url) {
+    return /^https:\/\/i\.imgur\.com\/[^\s<>"')\]]+\.(?:png|jpe?g|gif|webp|avif|bmp)(?:[?#][^\s<>"')\]]*)?$/i.test(String(url ?? "").trim());
+  }
+
+  function hasComposerMarkdownSyntax(text, { isV2ex = (typeof IS_V2EX !== "undefined" && Boolean(IS_V2EX)) } = {}) {
     const src = String(text ?? "").replace(/\r\n?/g, "\n");
     if (!src.trim()) return false;
+    if (isV2ex && V2EX_BARE_IMGUR_IMAGE_URL_RE.test(src)) return true;
     if (/^[ \t]{0,3}#{1,6}[ \t]+\S/m.test(src)) return true;
     if (/^[ \t]{0,3}>+[ \t]*\S/m.test(src)) return true;
     if (/^[ \t]{0,3}(?:```|~~~)/m.test(src)) return true;
@@ -48411,7 +48418,7 @@ ${replySectionGuide}
     return false;
   }
 
-  function renderComposerMarkdownPreview(markdown) {
+  function renderComposerMarkdownPreview(markdown, { isV2ex = (typeof IS_V2EX !== "undefined" && Boolean(IS_V2EX)) } = {}) {
     const source = String(markdown ?? "").replace(/\u0000/g, "").replace(/\r\n?/g, "\n");
     if (!source.trim()) return "";
 
@@ -48454,7 +48461,8 @@ ${replySectionGuide}
         if (!safeUrl) return full;
         const cleanAlt = String(alt || "").split("|")[0].trim();
         const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
-        return putToken(`<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(cleanAlt)}"${titleAttr}>`);
+        const refAttr = /^https:\/\/i\.imgur\.com\//i.test(safeUrl) ? ' referrerpolicy="no-referrer"' : "";
+        return putToken(`<img src="${escapeHtml(safeUrl)}" alt="${escapeHtml(cleanAlt)}"${titleAttr}${refAttr}>`);
       });
       // 4. 链接 [label](url)
       work = work.replace(/\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"([^"\n]*)")?\)/g, (full, label, url, title) => {
@@ -48467,10 +48475,13 @@ ${replySectionGuide}
 
       // 5. HTML 转义剩余普通文本
       let escaped = escapeHtml(work);
-      // 6. 自动识别裸 URL，占位防止 URL 内下划线被识别为斜体
-      escaped = escaped.replace(/(^|[\s(])(https?:\/\/[^\s<>"')\]]+)/g, (full, lead, rawUrl) => {
+      // 6. 自动识别裸 URL，占位防止 URL 内下划线被识别为斜体；V2EX 中裸 https://i.imgur.com/*.ext 直接预览为图片
+      escaped = escaped.replace(/(^|[\s(:：])(https?:\/\/[^\s<>"')\]]+)/g, (full, lead, rawUrl) => {
         const clean = rawUrl.replace(/[.,;:!?]+$/, "");
         const trailing = rawUrl.slice(clean.length);
+        if (isV2ex && isV2exBareImgurImageUrl(clean)) {
+          return `${lead}${putToken(`<img src="${clean}" alt="Imgur 图片" referrerpolicy="no-referrer">`)}${trailing}`;
+        }
         return `${lead}${putToken(`<a href="${clean}" target="_blank" rel="noopener noreferrer">${clean}</a>`)}${trailing}`;
       });
       // 7. 强调、删除线
