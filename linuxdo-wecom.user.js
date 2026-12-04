@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.112
+// @version      0.8.113
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -473,6 +473,7 @@
   const THREAD_STYLE_BUBBLE = "bubble";
   const THREAD_STYLE_REDDIT = "reddit";
   const BASE64_DECODE_KEY = "linuxdo-wecom-base64-decode";
+  const CHAT_FONT_SIZE_LIMIT_KEY = "linuxdo-wecom-chat-font-size-limit";
   const IMAGE_AUTO_LAYOUT_KEY = "linuxdo-wecom-image-auto-layout";
   const IMAGE_AUTO_LAYOUT_SIZE_KEY = "linuxdo-wecom-image-layout-size";
   const DEFAULT_IMAGE_AUTO_LAYOUT_SIZE = 100;
@@ -6684,18 +6685,18 @@
       border-radius: 0 6px 6px 0;
     }
     .wecom-msg-bubble a { color: var(--wc-accent); }
-    .wecom-msg-bubble h1,
-    .wecom-msg-bubble h2,
-    .wecom-msg-bubble h3,
-    .wecom-msg-bubble h4,
-    .wecom-msg-bubble h5,
-    .wecom-msg-bubble h6,
-    .wecom-msg-body h1,
-    .wecom-msg-body h2,
-    .wecom-msg-body h3,
-    .wecom-msg-body h4,
-    .wecom-msg-body h5,
-    .wecom-msg-body h6 {
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h1,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h2,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h3,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h4,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h5,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h6,
+    html.wecom-chat-font-size-limit .wecom-msg-body h1,
+    html.wecom-chat-font-size-limit .wecom-msg-body h2,
+    html.wecom-chat-font-size-limit .wecom-msg-body h3,
+    html.wecom-chat-font-size-limit .wecom-msg-body h4,
+    html.wecom-chat-font-size-limit .wecom-msg-body h5,
+    html.wecom-chat-font-size-limit .wecom-msg-body h6 {
       font-size: 14px !important;
       font-weight: 500 !important;
       line-height: 1.5 !important;
@@ -6705,44 +6706,44 @@
       color: var(--wc-text) !important;
       box-sizing: border-box !important;
     }
-    .wecom-msg-bubble h1 a.anchor,
-    .wecom-msg-bubble h2 a.anchor,
-    .wecom-msg-bubble h3 a.anchor,
-    .wecom-msg-bubble h4 a.anchor,
-    .wecom-msg-bubble h5 a.anchor,
-    .wecom-msg-bubble h6 a.anchor {
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h1 a.anchor,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h2 a.anchor,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h3 a.anchor,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h4 a.anchor,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h5 a.anchor,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h6 a.anchor {
       display: none !important;
     }
-    .wecom-msg-bubble h1::before,
-    .wecom-msg-body h1::before {
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h1::before,
+    html.wecom-chat-font-size-limit .wecom-msg-body h1::before {
       content: "# ";
       color: var(--wc-accent, #1a87ff);
       font-weight: 600;
       opacity: 0.85;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    .wecom-msg-bubble h2::before,
-    .wecom-msg-body h2::before {
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h2::before,
+    html.wecom-chat-font-size-limit .wecom-msg-body h2::before {
       content: "## ";
       color: var(--wc-accent, #1a87ff);
       font-weight: 600;
       opacity: 0.85;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    .wecom-msg-bubble h3::before,
-    .wecom-msg-body h3::before {
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h3::before,
+    html.wecom-chat-font-size-limit .wecom-msg-body h3::before {
       content: "### ";
       color: var(--wc-accent, #1a87ff);
       font-weight: 600;
       opacity: 0.85;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    .wecom-msg-bubble h4::before,
-    .wecom-msg-bubble h5::before,
-    .wecom-msg-bubble h6::before,
-    .wecom-msg-body h4::before,
-    .wecom-msg-body h5::before,
-    .wecom-msg-body h6::before {
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h4::before,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h5::before,
+    html.wecom-chat-font-size-limit .wecom-msg-bubble h6::before,
+    html.wecom-chat-font-size-limit .wecom-msg-body h4::before,
+    html.wecom-chat-font-size-limit .wecom-msg-body h5::before,
+    html.wecom-chat-font-size-limit .wecom-msg-body h6::before {
       content: "#### ";
       color: var(--wc-accent, #1a87ff);
       font-weight: 600;
@@ -15186,12 +15187,12 @@
     .wecom-compose-preview-body p {
       margin: 0 0 8px !important;
     }
-    .wecom-compose-preview-body h1,
-    .wecom-compose-preview-body h2,
-    .wecom-compose-preview-body h3,
-    .wecom-compose-preview-body h4,
-    .wecom-compose-preview-body h5,
-    .wecom-compose-preview-body h6 {
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h1,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h2,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h3,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h4,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h5,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h6 {
       font-size: 14px !important;
       font-weight: 500 !important;
       line-height: 1.5 !important;
@@ -15201,23 +15202,23 @@
       color: #1F2329 !important;
       box-sizing: border-box !important;
     }
-    .wecom-compose-preview-body h1::before,
-    .wecom-compose-preview-body h2::before,
-    .wecom-compose-preview-body h3::before,
-    .wecom-compose-preview-body h4::before,
-    .wecom-compose-preview-body h5::before,
-    .wecom-compose-preview-body h6::before {
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h1::before,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h2::before,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h3::before,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h4::before,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h5::before,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h6::before {
       color: var(--wc-accent, #267EF0);
       font-weight: 600;
       opacity: 0.85;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    .wecom-compose-preview-body h1::before { content: "# "; }
-    .wecom-compose-preview-body h2::before { content: "## "; }
-    .wecom-compose-preview-body h3::before { content: "### "; }
-    .wecom-compose-preview-body h4::before,
-    .wecom-compose-preview-body h5::before,
-    .wecom-compose-preview-body h6::before { content: "#### "; }
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h1::before { content: "# "; }
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h2::before { content: "## "; }
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h3::before { content: "### "; }
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h4::before,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h5::before,
+    html.wecom-chat-font-size-limit .wecom-compose-preview-body h6::before { content: "#### "; }
     .wecom-compose-preview-body blockquote {
       margin: 6px 0 !important;
       padding: 4px 10px !important;
@@ -18353,6 +18354,13 @@
     html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body h5,
     html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body h6 {
       color: #ECEFF4 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark.wecom-chat-font-size-limit .wecom-compose-preview-body h1,
+    html.${ROOT_CLASS}.wecom-dark.wecom-chat-font-size-limit .wecom-compose-preview-body h2,
+    html.${ROOT_CLASS}.wecom-dark.wecom-chat-font-size-limit .wecom-compose-preview-body h3,
+    html.${ROOT_CLASS}.wecom-dark.wecom-chat-font-size-limit .wecom-compose-preview-body h4,
+    html.${ROOT_CLASS}.wecom-dark.wecom-chat-font-size-limit .wecom-compose-preview-body h5,
+    html.${ROOT_CLASS}.wecom-dark.wecom-chat-font-size-limit .wecom-compose-preview-body h6 {
       border-left-color: #5BA2FF !important;
     }
     html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body blockquote {
@@ -19890,6 +19898,22 @@
       localStorage.setItem(HIDE_UNUSED_UI_KEY, on ? "1" : "0");
     } catch { /* ignore */ }
     document.documentElement.classList.toggle("wecom-hide-unused-ui", !!on);
+    syncThemeControls();
+  }
+
+  function isChatFontSizeLimitEnabled() {
+    try {
+      return localStorage.getItem(CHAT_FONT_SIZE_LIMIT_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  }
+
+  function setChatFontSizeLimitEnabled(on) {
+    try {
+      localStorage.setItem(CHAT_FONT_SIZE_LIMIT_KEY, on ? "1" : "0");
+    } catch { /* ignore */ }
+    document.documentElement.classList.toggle("wecom-chat-font-size-limit", !!on);
     syncThemeControls();
   }
 
@@ -26025,6 +26049,18 @@ ${replySectionGuide}
       }
     }
 
+    const chatFontLimitBtn = menu.querySelector(".wecom-menu-toggle-chat-font-limit");
+    if (chatFontLimitBtn) {
+      const on = isChatFontSizeLimitEnabled();
+      chatFontLimitBtn.classList.remove("is-active");
+      chatFontLimitBtn.setAttribute("aria-checked", on ? "true" : "false");
+      const badge = chatFontLimitBtn.querySelector(".wecom-menu-state-badge");
+      if (badge) {
+        badge.textContent = on ? "已开启" : "已关闭";
+        badge.className = `wecom-menu-state-badge ${on ? "is-on" : "is-off"}`;
+      }
+    }
+
     const imageLayoutBtn = menu.querySelector(".wecom-menu-toggle-image-layout");
     if (imageLayoutBtn) {
       const on = isImageAutoLayoutEnabled();
@@ -26225,6 +26261,8 @@ ${replySectionGuide}
       `<button type="button" role="menuitemcheckbox" class="wecom-menu-toggle-base64" aria-checked="true">` +
       `${ICONS.code}<span class="wecom-menu-label">划词自动解码 Base64</span><span class="wecom-menu-state-badge is-on">已开启</span></button>` +
       `<div class="wecom-theme-menu-title wecom-theme-menu-divider">详情排版</div>` +
+      `<button type="button" role="menuitemcheckbox" class="wecom-menu-toggle-chat-font-limit" aria-checked="true" title="开启后限制对话中 h1/h2/h3 等标题字号，使用预设统一标签样式；关闭则显示原始 HTML 标题样式">` +
+      `${ICONS.watermark}<span class="wecom-menu-label">对话内容字号限制</span><span class="wecom-menu-state-badge is-on">已开启</span></button>` +
       `<button type="button" role="menuitemcheckbox" class="wecom-menu-toggle-image-layout" aria-checked="false">` +
       `${ICONS.pic}<span class="wecom-menu-label">图片自动排版</span><span class="wecom-menu-state-badge is-off">已关闭</span></button>` +
       `<div class="wecom-menu-image-size-row" title="点击切换或自定义图片排版尺寸">` +
@@ -26384,6 +26422,13 @@ ${replySectionGuide}
         setBase64DecodeEnabled(!isBase64DecodeEnabled());
         return;
       }
+      const chatFontLimitBtn = event.target.closest(".wecom-menu-toggle-chat-font-limit");
+      if (chatFontLimitBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        setChatFontSizeLimitEnabled(!isChatFontSizeLimitEnabled());
+        return;
+      }
       const imageLayoutBtn = event.target.closest(".wecom-menu-toggle-image-layout");
       if (imageLayoutBtn) {
         event.preventDefault();
@@ -26541,7 +26586,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.112";
+  const SCRIPT_VERSION = "0.8.113";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -54949,7 +54994,7 @@ ${replySectionGuide}
     applySiteColorMode();
 
     if (getViewMode() === "native") {
-      document.documentElement.classList.remove(ROOT_CLASS, LOCK_CLASS, "wecom-topic-open");
+      document.documentElement.classList.remove(ROOT_CLASS, LOCK_CLASS, "wecom-topic-open", "wecom-chat-font-size-limit");
       document.getElementById(CUSTOM_FONT_STYLE_ID)?.remove();
       document.documentElement.style.removeProperty("--wc-font");
       removePanels();
@@ -54964,6 +55009,7 @@ ${replySectionGuide}
     document.documentElement.classList.toggle("wecom-hide-boost", !isBoostEnabled());
     document.documentElement.classList.toggle("wecom-hide-chat-avatar", isHideChatAvatar());
     document.documentElement.classList.toggle("wecom-hide-unused-ui", isHideUnusedUi());
+    document.documentElement.classList.toggle("wecom-chat-font-size-limit", isChatFontSizeLimitEnabled());
     document.documentElement.classList.toggle("wecom-thread-view", isThreadViewEnabled());
     applyThreadViewStyleClass();
     applyImageAutoLayoutSizeCss(getImageAutoLayoutSize());
@@ -55652,6 +55698,7 @@ ${replySectionGuide}
       document.documentElement.classList.toggle("wecom-hide-boost", !isBoostEnabled());
       document.documentElement.classList.toggle("wecom-hide-chat-avatar", isHideChatAvatar());
       document.documentElement.classList.toggle("wecom-hide-unused-ui", isHideUnusedUi());
+      document.documentElement.classList.toggle("wecom-chat-font-size-limit", isChatFontSizeLimitEnabled());
       document.documentElement.classList.toggle("wecom-thread-view", isThreadViewEnabled());
     applyThreadViewStyleClass();
       restyleSplash();

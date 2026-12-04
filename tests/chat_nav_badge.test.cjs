@@ -18487,3 +18487,65 @@ test("composer Markdown toolbar picker inserts and wraps inline and block Markdo
   assert.ok(scriptContent.includes("bindComposerMarkdownPickerEvents();"));
   assert.ok(scriptContent.includes('(event.key === "k" || event.key === "K")'));
 });
+
+// Test 238: Chat content font-size limit setting toggles preset heading styles vs original HTML heading styles
+test("chat content font-size limit setting gates preset h1-h6 styles behind html.wecom-chat-font-size-limit", () => {
+  const vm = require("node:vm");
+  const start = scriptContent.indexOf("  function isChatFontSizeLimitEnabled(");
+  const end = scriptContent.indexOf("  function isThreadViewEnabled(", start);
+  assert.ok(start > 0 && end > start, "must locate isChatFontSizeLimitEnabled / setChatFontSizeLimitEnabled");
+
+  const storage = new Map();
+  const rootClasses = new Set();
+  let syncCount = 0;
+  const ctx = {
+    CHAT_FONT_SIZE_LIMIT_KEY: "linuxdo-wecom-chat-font-size-limit",
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v))
+    },
+    document: {
+      documentElement: {
+        classList: {
+          toggle: (cls, force) => (force ? rootClasses.add(cls) : rootClasses.delete(cls))
+        }
+      }
+    },
+    syncThemeControls: () => { syncCount += 1; }
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(start, end)}\nthis.isChatFontSizeLimitEnabled = isChatFontSizeLimitEnabled;\nthis.setChatFontSizeLimitEnabled = setChatFontSizeLimitEnabled;`,
+    ctx
+  );
+
+  // 1. Defaults to enabled, disables cleanly on false, re-enables cleanly on true
+  assert.strictEqual(ctx.isChatFontSizeLimitEnabled(), true);
+  ctx.setChatFontSizeLimitEnabled(false);
+  assert.strictEqual(ctx.isChatFontSizeLimitEnabled(), false);
+  assert.strictEqual(rootClasses.has("wecom-chat-font-size-limit"), false);
+  assert.strictEqual(syncCount, 1);
+
+  ctx.setChatFontSizeLimitEnabled(true);
+  assert.strictEqual(ctx.isChatFontSizeLimitEnabled(), true);
+  assert.strictEqual(rootClasses.has("wecom-chat-font-size-limit"), true);
+  assert.strictEqual(syncCount, 2);
+
+  // 2. Preset heading styles in bubble, body, and live preview are scoped under html.wecom-chat-font-size-limit
+  assert.ok(scriptContent.includes("html.wecom-chat-font-size-limit .wecom-msg-bubble h1,"));
+  assert.ok(scriptContent.includes("html.wecom-chat-font-size-limit .wecom-msg-bubble h2::before,"));
+  assert.ok(scriptContent.includes("html.wecom-chat-font-size-limit .wecom-compose-preview-body h1,"));
+  assert.ok(scriptContent.includes("html.wecom-chat-font-size-limit .wecom-compose-preview-body h2::before { content: \"## \"; }"));
+  assert.ok(scriptContent.includes("html.${ROOT_CLASS}.wecom-dark.wecom-chat-font-size-limit .wecom-compose-preview-body h1,"));
+
+  // Ensure unscoped preset heading selectors do not leak when setting is disabled
+  assert.ok(!/^\s+\.wecom-msg-bubble h1,\s*$/m.test(scriptContent), "msg-bubble h1 preset must be gated by html.wecom-chat-font-size-limit");
+  assert.ok(!/^\s+\.wecom-compose-preview-body h1,\s*$/m.test(scriptContent), "preview h1 preset must be gated by html.wecom-chat-font-size-limit");
+
+  // 3. Settings menu toggle, badge sync, click handler, and bootstrap class toggles are wired
+  assert.ok(scriptContent.includes('class="wecom-menu-toggle-chat-font-limit"'));
+  assert.ok(scriptContent.includes('<span class="wecom-menu-label">对话内容字号限制</span>'));
+  assert.ok(scriptContent.includes('const chatFontLimitBtn = menu.querySelector(".wecom-menu-toggle-chat-font-limit");'));
+  assert.ok(scriptContent.includes('setChatFontSizeLimitEnabled(!isChatFontSizeLimitEnabled());'));
+  assert.ok(scriptContent.includes('document.documentElement.classList.toggle("wecom-chat-font-size-limit", isChatFontSizeLimitEnabled());'));
+});
