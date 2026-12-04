@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.110
+// @version      0.8.111
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -735,6 +735,7 @@
     code: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4" /><path d="M17 8l4 4l-4 4" /><path d="M14 4l-4 16" /></svg>`,
     base64: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" /><path d="M7 8h2.5a1.5 1.5 0 0 1 1.5 1.5v0a1.5 1.5 0 0 1 -1.5 1.5h-2.5h2.5a1.5 1.5 0 0 1 1.5 1.5v0a1.5 1.5 0 0 1 -1.5 1.5h-2.5v-6" /><path d="M14 8h2a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1 -1.5 1.5h-2a1.5 1.5 0 0 1 -1.5 -1.5v-2a1.5 1.5 0 0 1 1.5 -1.5h3.5" /></svg>`,
     markdown: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 15v-6l2 2l2 -2v6" /><path d="M14 13l2 2l2 -2m-2 2v-6" /></svg>`,
+    mdFormat: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h9" /><path d="M4 15h9" /><path d="M7.5 5l-2 14" /><path d="M11.5 5l-2 14" /><path d="M16 12h5" /><path d="M18.5 9.5v5" /></svg>`,
     trash: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0" /><path d="M10 11l0 6" /><path d="M14 11l0 6" /><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" /><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" /></svg>`,
     share: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3" /><circle cx="18" cy="6" r="3" /><circle cx="18" cy="18" r="3" /><line x1="8.7" y1="10.7" x2="15.3" y2="7.3" /><line x1="8.7" y1="13.3" x2="15.3" y2="16.7" /></svg>`,
     flag: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z" /><path d="M5 21v-7" /></svg>`,
@@ -15290,6 +15291,160 @@
       font-weight: 600 !important;
     }
 
+    /* Markdown 快捷插入面板 */
+    .wecom-md-picker {
+      position: fixed;
+      z-index: 10002;
+      width: 332px;
+      max-width: calc(100vw - 24px);
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: wecom-popover-in 0.12s ease-out;
+      user-select: none;
+    }
+    .wecom-md-picker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      background: #F8FAFC;
+      border-bottom: 1px solid #ECEEF2;
+      font-size: 11px;
+      color: #6C7075;
+    }
+    .wecom-md-picker-title {
+      font-weight: 600;
+      color: #3E4247;
+    }
+    .wecom-md-picker-sub {
+      color: #8F959E;
+      font-size: 10.5px;
+    }
+    .wecom-md-picker-inline {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 10px 6px;
+      border-bottom: 1px solid #F0F2F5;
+    }
+    .wecom-md-inline-btn {
+      flex: 1 1 0;
+      height: 28px;
+      border: 1px solid #E6E8EC;
+      border-radius: 5px;
+      background: #FFFFFF;
+      color: #2B2F36;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+    .wecom-md-inline-btn:hover {
+      border-color: #267EF0;
+      background: rgba(38, 126, 240, 0.08);
+      color: #267EF0;
+    }
+    .wecom-md-inline-btn.is-italic { font-style: italic; font-family: Georgia, serif; }
+    .wecom-md-inline-btn.is-strike { text-decoration: line-through; }
+    .wecom-md-inline-btn.is-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .wecom-md-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      padding: 8px 10px 10px;
+    }
+    .wecom-md-block-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border: 1px solid #ECEEF2;
+      border-radius: 6px;
+      background: #FAFBFC;
+      color: #1F2329;
+      cursor: pointer;
+      text-align: left;
+      min-width: 0;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .wecom-md-block-btn:hover {
+      border-color: #267EF0;
+      background: rgba(38, 126, 240, 0.06);
+    }
+    .wecom-md-block-btn.is-wide {
+      grid-column: 1 / -1;
+    }
+    .wecom-md-block-main {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .wecom-md-block-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: rgba(38, 126, 240, 0.1);
+      color: #267EF0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .wecom-md-block-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: #2B2F36;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wecom-md-block-syntax {
+      font-size: 10.5px;
+      color: #8F959E;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .wecom-md-lang-chips {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .wecom-md-lang-chip {
+      border: 1px solid #DDE2EA;
+      border-radius: 4px;
+      background: #FFFFFF;
+      color: #4E5969;
+      font-size: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: 2px 5px;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: all 0.12s ease;
+    }
+    .wecom-md-lang-chip:hover {
+      border-color: #267EF0;
+      color: #267EF0;
+      background: rgba(38, 126, 240, 0.08);
+    }
+
     /* V2EX 内置表情选择器 */
     .wecom-v2ex-emoji-picker {
       position: fixed;
@@ -18174,6 +18329,68 @@
     }
     html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-body a {
       color: #5BA2FF !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-picker,
+    html.wecom-dark .wecom-md-picker {
+      background: #282C34 !important;
+      border-color: rgba(255, 255, 255, 0.14) !important;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-picker-head,
+    html.wecom-dark .wecom-md-picker-head {
+      background: rgba(255, 255, 255, 0.03) !important;
+      border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+      color: #9EA3A8 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-picker-title,
+    html.wecom-dark .wecom-md-picker-title {
+      color: #E2E5E9 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-picker-sub,
+    html.wecom-dark .wecom-md-picker-sub,
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-block-syntax,
+    html.wecom-dark .wecom-md-block-syntax {
+      color: #80868B !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-picker-inline,
+    html.wecom-dark .wecom-md-picker-inline {
+      border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-inline-btn,
+    html.wecom-dark .wecom-md-inline-btn,
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-lang-chip,
+    html.wecom-dark .wecom-md-lang-chip {
+      background: #1F2329 !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+      color: #D8DCE3 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-inline-btn:hover,
+    html.wecom-dark .wecom-md-inline-btn:hover,
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-lang-chip:hover,
+    html.wecom-dark .wecom-md-lang-chip:hover {
+      border-color: #5BA2FF !important;
+      color: #5BA2FF !important;
+      background: rgba(56, 139, 253, 0.14) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-block-btn,
+    html.wecom-dark .wecom-md-block-btn {
+      background: rgba(255, 255, 255, 0.03) !important;
+      border-color: rgba(255, 255, 255, 0.1) !important;
+      color: #ECEFF4 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-block-btn:hover,
+    html.wecom-dark .wecom-md-block-btn:hover {
+      border-color: #5BA2FF !important;
+      background: rgba(56, 139, 253, 0.12) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-block-tag,
+    html.wecom-dark .wecom-md-block-tag {
+      background: rgba(56, 139, 253, 0.18) !important;
+      color: #5BA2FF !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-md-block-label,
+    html.wecom-dark .wecom-md-block-label {
+      color: #ECEFF4 !important;
     }
 
     /* Discourse Emoji 选择器 */
@@ -26269,7 +26486,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.110";
+  const SCRIPT_VERSION = "0.8.111";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -41173,6 +41390,7 @@ ${replySectionGuide}
       !panel.querySelector(".wecom-watermark-panel") || !panel.querySelector(".wecom-image-input") ||
       !panel.querySelector('[data-composer-action="emoji"]') || !panel.querySelector('[data-composer-action="pic"]') ||
       !panel.querySelector('[data-composer-action="base64"]') ||
+      !panel.querySelector('[data-composer-action="mdFormat"]') ||
       !panel.querySelector('[data-composer-action="mdPreview"]') ||
       !panel.querySelector('[data-composer-action="doc"]') || !panel.querySelector('[data-composer-action="apps"]') ||
       !panel.querySelector(".wecom-platform-switcher") || !panel.querySelector(".wecom-chat-more-btn") ||
@@ -41268,6 +41486,7 @@ ${replySectionGuide}
       { key: "cut", label: "截图", icon: ICONS.cut, arrow: true },
       { key: "pic", label: "发送图片", icon: ICONS.pic, arrow: true },
       { key: "base64", label: "插入字符转 Base64 (Alt+B)", icon: ICONS.base64, arrow: false },
+      { key: "mdFormat", label: "插入 Markdown 格式 (Alt+K)", icon: ICONS.mdFormat, arrow: true },
       { key: "mdPreview", label: "Markdown 实时预览 (Alt+M)", icon: ICONS.markdown, arrow: false },
       { key: "doc", label: "微文档", icon: ICONS.docLine, arrow: false },
       { key: "todo", label: "日程与待办", icon: ICONS.todoLine, arrow: true },
@@ -41277,7 +41496,9 @@ ${replySectionGuide}
       { key: "history", label: "聊天记录", icon: ICONS.historySearch, arrow: false }
     ];
     const toolsHtml = toolKeys.map(({ key, label, icon, arrow }) => {
-      const popup = key === "emoji" ? ' aria-haspopup="dialog" aria-expanded="false"' : (key === "mdPreview" ? ' aria-pressed="false"' : "");
+      const popup = (key === "emoji" || key === "mdFormat")
+        ? ' aria-haspopup="dialog" aria-expanded="false"'
+        : (key === "mdPreview" ? ' aria-pressed="false"' : "");
       const arrowHtml = arrow ? `<svg class="wecom-tool-arrow" width="6" height="4" viewBox="0 0 6 4" fill="currentColor"><path d="M0 0l3 4 3-4z"/></svg>` : "";
       const extraClass = arrow ? " has-arrow" : "";
       return `<button type="button" class="wecom-icon-btn${extraClass}" data-composer-action="${key}" title="${label}" aria-label="${label}"${popup}>${icon || ""}${arrowHtml}</button>`;
@@ -41963,6 +42184,339 @@ ${replySectionGuide}
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && activeV2exEmojiPicker) {
         closeV2exEmojiPicker();
+      }
+    });
+  }
+
+  /* ============================== 工具栏 Markdown 快捷插入 ============================== */
+
+  const COMPOSER_MD_INLINE_ITEMS = Object.freeze([
+    { action: "h1", label: "H1", title: "一级标题 (# )", cls: "" },
+    { action: "h2", label: "H2", title: "二级标题 (## )", cls: "" },
+    { action: "h3", label: "H3", title: "三级标题 (### )", cls: "" },
+    { action: "bold", label: "B", title: "粗体 **文本** (Ctrl+B)", cls: "" },
+    { action: "italic", label: "I", title: "斜体 *文本* (Ctrl+I)", cls: "is-italic" },
+    { action: "strike", label: "S", title: "删除线 ~~文本~~", cls: "is-strike" },
+    { action: "inlineCode", label: "` `", title: "行内代码 `代码` (Ctrl+`)", cls: "is-code" }
+  ]);
+
+  const COMPOSER_MD_BLOCK_ITEMS = Object.freeze([
+    {
+      action: "codeBlock",
+      tag: "</>",
+      label: "代码块",
+      syntax: "``` ```",
+      wide: true,
+      langs: ["js", "py", "bash", "json"]
+    },
+    { action: "quote", tag: ">", label: "引用块", syntax: "> 引用" },
+    { action: "link", tag: "[]", label: "链接", syntax: "Ctrl+K" },
+    { action: "image", tag: "![]", label: "图片外链", syntax: "![](url)" },
+    { action: "ul", tag: "•", label: "无序列表", syntax: "- 项目" },
+    { action: "ol", tag: "1.", label: "有序列表", syntax: "1. 项目" },
+    { action: "task", tag: "☑", label: "待办清单", syntax: "- [ ] 任务" },
+    { action: "table", tag: "⊞", label: "表格", syntax: "| 列 | 列 |" },
+    { action: "hr", tag: "—", label: "分割线", syntax: "---" }
+  ]);
+
+  function applyComposerMarkdownAction(actionId, targetInput = composeUi().input) {
+    const input = targetInput;
+    if (!input || !actionId) return false;
+    const rawAction = String(actionId).trim();
+    const value = String(input.value || "");
+    const rawStart = Number.isInteger(input.selectionStart) ? input.selectionStart : value.length;
+    const rawEnd = Number.isInteger(input.selectionEnd) ? input.selectionEnd : rawStart;
+    const start = Math.max(0, Math.min(rawStart, value.length));
+    const end = Math.max(start, Math.min(rawEnd, value.length));
+    const before = value.slice(0, start);
+    const selected = value.slice(start, end);
+    const after = value.slice(end);
+
+    const commit = (nextValue, selStart, selEnd) => {
+      input.value = nextValue;
+      if (typeof input.setSelectionRange === "function") {
+        input.setSelectionRange(selStart, selEnd);
+      }
+      if (typeof input.dispatchEvent === "function" && typeof Event === "function") {
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      input.focus?.({ preventScroll: true });
+      return true;
+    };
+
+    const wrapInline = (marker, placeholder) => {
+      const mLen = marker.length;
+      if (selected) {
+        if (before.endsWith(marker) && after.startsWith(marker)) {
+          const next = before.slice(0, -mLen) + selected + after.slice(mLen);
+          return commit(next, start - mLen, end - mLen);
+        }
+        const next = `${before}${marker}${selected}${marker}${after}`;
+        return commit(next, start + mLen, end + mLen);
+      }
+      const next = `${before}${marker}${placeholder}${marker}${after}`;
+      return commit(next, start + mLen, start + mLen + placeholder.length);
+    };
+
+    if (rawAction === "bold") return wrapInline("**", "粗体文本");
+    if (rawAction === "italic") return wrapInline("*", "斜体文本");
+    if (rawAction === "strike") return wrapInline("~~", "删除线文本");
+    if (rawAction === "inlineCode") return wrapInline("`", "代码");
+
+    if (rawAction === "link" || rawAction === "image") {
+      const isImage = rawAction === "image";
+      const prefix = isImage ? "!" : "";
+      const labelPlaceholder = isImage ? "图片描述" : "链接描述";
+      const trimmedSel = selected.trim();
+      if (/^https?:\/\/\S+$/i.test(trimmedSel)) {
+        const snippet = `${prefix}[${labelPlaceholder}](${trimmedSel})`;
+        const labelStart = start + prefix.length + 1;
+        return commit(`${before}${snippet}${after}`, labelStart, labelStart + labelPlaceholder.length);
+      }
+      if (selected) {
+        const snippet = `${prefix}[${selected}](https://)`;
+        const urlStart = start + prefix.length + 1 + selected.length + 2;
+        return commit(`${before}${snippet}${after}`, urlStart, urlStart + "https://".length);
+      }
+      const snippet = `${prefix}[${labelPlaceholder}](https://)`;
+      if (isImage) {
+        const urlStart = start + prefix.length + 1 + labelPlaceholder.length + 2;
+        return commit(`${before}${snippet}${after}`, urlStart, urlStart + "https://".length);
+      }
+      const labelStart = start + prefix.length + 1;
+      return commit(`${before}${snippet}${after}`, labelStart, labelStart + labelPlaceholder.length);
+    }
+
+    if (rawAction === "h1" || rawAction === "h2" || rawAction === "h3") {
+      const level = Number(rawAction.slice(1));
+      const hashes = `${"#".repeat(level)} `;
+      const lineStart = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
+      const nextNl = value.indexOf("\n", end);
+      const lineEnd = nextNl === -1 ? value.length : nextNl;
+      const lineText = value.slice(lineStart, lineEnd);
+      if (!lineText.trim()) {
+        const placeholder = "标题";
+        const replacement = `${hashes}${placeholder}`;
+        const next = value.slice(0, lineStart) + replacement + value.slice(lineEnd);
+        return commit(next, lineStart + hashes.length, lineStart + replacement.length);
+      }
+      const existingMatch = lineText.match(/^[ \t]*(#{1,6})[ \t]+(.*)$/);
+      let nextLine;
+      if (existingMatch) {
+        nextLine = existingMatch[1].length === level ? existingMatch[2] : `${hashes}${existingMatch[2]}`;
+      } else {
+        nextLine = `${hashes}${lineText.replace(/^[ \t]+/, "")}`;
+      }
+      const next = value.slice(0, lineStart) + nextLine + value.slice(lineEnd);
+      const caret = lineStart + nextLine.length;
+      return commit(next, caret, caret);
+    }
+
+    if (rawAction === "quote" || rawAction === "ul" || rawAction === "ol" || rawAction === "task") {
+      const prefixMap = {
+        quote: "> ",
+        ul: "- ",
+        ol: "1. ",
+        task: "- [ ] "
+      };
+      const placeholderMap = {
+        quote: "引用内容",
+        ul: "列表项",
+        ol: "列表项",
+        task: "待办事项"
+      };
+      const prefix = prefixMap[rawAction];
+      const lineStart = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
+      const nextNl = value.indexOf("\n", end);
+      const lineEnd = nextNl === -1 ? value.length : nextNl;
+      const blockText = value.slice(lineStart, lineEnd);
+
+      if (!blockText.trim()) {
+        const placeholder = placeholderMap[rawAction];
+        const replacement = `${prefix}${placeholder}`;
+        const next = value.slice(0, lineStart) + replacement + value.slice(lineEnd);
+        return commit(next, lineStart + prefix.length, lineStart + replacement.length);
+      }
+
+      const blockLines = blockText.split("\n");
+      let orderIndex = 1;
+      const transformed = blockLines.map((line) => {
+        if (!line.trim() && blockLines.length > 1) return line;
+        if (rawAction === "ol") {
+          const itemPrefix = `${orderIndex}. `;
+          orderIndex += 1;
+          return `${itemPrefix}${line}`;
+        }
+        return `${prefix}${line}`;
+      }).join("\n");
+      const next = value.slice(0, lineStart) + transformed + value.slice(lineEnd);
+      const caret = lineStart + transformed.length;
+      return commit(next, caret, caret);
+    }
+
+    if (rawAction === "codeBlock" || rawAction.startsWith("codeBlock:")) {
+      const lang = rawAction.includes(":") ? rawAction.split(":")[1].trim() : "";
+      const lead = start > 0 && value[start - 1] !== "\n" ? "\n" : "";
+      const trail = end < value.length && value[end] !== "\n" ? "\n" : "";
+      const codeBody = selected || "代码内容";
+      const openFence = `\`\`\`${lang}\n`;
+      const snippet = `${lead}${openFence}${codeBody}\n\`\`\`${trail}`;
+      const bodyStart = start + lead.length + openFence.length;
+      return commit(`${before}${snippet}${after}`, bodyStart, bodyStart + codeBody.length);
+    }
+
+    if (rawAction === "table") {
+      const lead = start > 0 && value[start - 1] !== "\n" ? "\n" : "";
+      const trail = end < value.length && value[end] !== "\n" ? "\n" : "";
+      const tableTpl = "| 列 1 | 列 2 |\n| --- | --- |\n| 内容 1 | 内容 2 |";
+      const next = `${before}${lead}${tableTpl}${trail}${after}`;
+      const colStart = start + lead.length + 2;
+      return commit(next, colStart, colStart + "列 1".length);
+    }
+
+    if (rawAction === "hr") {
+      let lead = "";
+      if (start > 0) {
+        if (value[start - 1] === "\n") {
+          lead = start >= 2 && value[start - 2] === "\n" ? "" : "\n";
+        } else {
+          lead = "\n\n";
+        }
+      }
+      const snippet = `${lead}---\n`;
+      const next = `${before}${snippet}${after}`;
+      const caret = start + snippet.length;
+      return commit(next, caret, caret);
+    }
+
+    return false;
+  }
+
+  let activeComposerMarkdownPicker = null;
+
+  function closeComposerMarkdownPicker() {
+    if (activeComposerMarkdownPicker) {
+      activeComposerMarkdownPicker.remove();
+      activeComposerMarkdownPicker = null;
+    }
+    const trigger = document.querySelector('[data-composer-action="mdFormat"]');
+    if (trigger) {
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.classList.remove("is-active");
+    }
+  }
+
+  function toggleComposerMarkdownPicker(trigger) {
+    if (activeComposerMarkdownPicker) {
+      closeComposerMarkdownPicker();
+      return;
+    }
+    showComposerMarkdownPicker(trigger);
+  }
+
+  function showComposerMarkdownPicker(trigger) {
+    closeComposerMarkdownPicker();
+    const targetTrigger = trigger || document.querySelector('[data-composer-action="mdFormat"]');
+    if (!(targetTrigger instanceof Element)) return;
+
+    const picker = document.createElement("div");
+    picker.className = "wecom-md-picker";
+    picker.setAttribute("role", "dialog");
+    picker.setAttribute("aria-label", "Markdown 快捷插入面板");
+
+    const inlineHtml = COMPOSER_MD_INLINE_ITEMS.map((item) => {
+      const cls = item.cls ? ` ${item.cls}` : "";
+      return `<button type="button" class="wecom-md-inline-btn${cls}" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(item.title)}">${escapeHtml(item.label)}</button>`;
+    }).join("");
+
+    const blockHtml = COMPOSER_MD_BLOCK_ITEMS.map((item) => {
+      const wideCls = item.wide ? " is-wide" : "";
+      const rightHtml = item.langs
+        ? `<span class="wecom-md-lang-chips">${item.langs.map((l) => `<button type="button" class="wecom-md-lang-chip" data-md-action="codeBlock:${escapeHtml(l)}" title="插入 ${escapeHtml(l)} 代码块">${escapeHtml(l)}</button>`).join("")}</span>`
+        : `<span class="wecom-md-block-syntax">${escapeHtml(item.syntax)}</span>`;
+      if (item.langs) {
+        return `
+          <div class="wecom-md-block-btn${wideCls}" role="button" tabindex="0" data-md-action="${escapeHtml(item.action)}">
+            <span class="wecom-md-block-main">
+              <span class="wecom-md-block-tag">${escapeHtml(item.tag)}</span>
+              <span class="wecom-md-block-label">${escapeHtml(item.label)}</span>
+            </span>
+            ${rightHtml}
+          </div>`;
+      }
+      return `
+        <button type="button" class="wecom-md-block-btn${wideCls}" data-md-action="${escapeHtml(item.action)}">
+          <span class="wecom-md-block-main">
+            <span class="wecom-md-block-tag">${escapeHtml(item.tag)}</span>
+            <span class="wecom-md-block-label">${escapeHtml(item.label)}</span>
+          </span>
+          ${rightHtml}
+        </button>`;
+    }).join("");
+
+    picker.innerHTML = `
+      <div class="wecom-md-picker-head">
+        <span class="wecom-md-picker-title">插入 Markdown</span>
+        <span class="wecom-md-picker-sub">选中文字可直接包裹</span>
+      </div>
+      <div class="wecom-md-picker-inline">${inlineHtml}</div>
+      <div class="wecom-md-picker-grid">${blockHtml}</div>
+    `;
+
+    document.body.appendChild(picker);
+    activeComposerMarkdownPicker = picker;
+    targetTrigger.setAttribute("aria-expanded", "true");
+    targetTrigger.classList.add("is-active");
+
+    const rect = targetTrigger.getBoundingClientRect();
+    const pickerWidth = picker.offsetWidth || 332;
+    const pickerHeight = picker.offsetHeight || 260;
+    let left = Math.round(rect.left);
+    if (left + pickerWidth > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - pickerWidth - 12);
+    }
+    let top = Math.round(rect.top - pickerHeight - 6);
+    if (top < 10) {
+      top = Math.round(rect.bottom + 6);
+    }
+    picker.style.left = `${left}px`;
+    picker.style.top = `${top}px`;
+
+    picker.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    picker.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    picker.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const actionEl = e.target.closest("[data-md-action]");
+      if (!actionEl) return;
+      const mdAction = actionEl.dataset.mdAction;
+      if (!mdAction) return;
+      applyComposerMarkdownAction(mdAction);
+      closeComposerMarkdownPicker();
+    });
+  }
+
+  function bindComposerMarkdownPickerEvents() {
+    if (window.__wecomComposerMdPickerBound) return;
+    window.__wecomComposerMdPickerBound = true;
+
+    document.addEventListener("pointerdown", (e) => {
+      if (!activeComposerMarkdownPicker) return;
+      if (e.target.closest(".wecom-md-picker")) return;
+      if (e.target.closest('[data-composer-action="mdFormat"]')) return;
+      closeComposerMarkdownPicker();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && activeComposerMarkdownPicker) {
+        closeComposerMarkdownPicker();
+        composeUi().input?.focus?.({ preventScroll: true });
       }
     });
   }
@@ -46535,6 +47089,11 @@ ${replySectionGuide}
     }
     closeOfficialEmojiPicker();
     closeV2exEmojiPicker();
+    if (action === "mdFormat") {
+      toggleComposerMarkdownPicker(button);
+      return;
+    }
+    closeComposerMarkdownPicker();
     if (action === "pic" || action === "folder" || action === "doc") {
       panel?.querySelector(".wecom-image-input")?.click();
     } else if (action === "base64") {
@@ -48215,10 +48774,43 @@ ${replySectionGuide}
       return;
     }
     event.__wecomComposerGuarded = true;
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") event.preventDefault();
+    const isCtrlOrMeta = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+    if (isCtrlOrMeta && !event.isComposing) {
+      const lowerKey = String(event.key || "").toLowerCase();
+      if (lowerKey === "b") {
+        event.preventDefault();
+        applyComposerMarkdownAction("bold", input);
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (lowerKey === "i") {
+        event.preventDefault();
+        applyComposerMarkdownAction("italic", input);
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (lowerKey === "k") {
+        event.preventDefault();
+        applyComposerMarkdownAction("link", input);
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (event.key === "`") {
+        event.preventDefault();
+        applyComposerMarkdownAction("inlineCode", input);
+        event.stopImmediatePropagation();
+        return;
+      }
+    }
     if (event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "b" || event.key === "B")) {
       event.preventDefault();
       openBase64InsertDialog();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "k" || event.key === "K")) {
+      event.preventDefault();
+      toggleComposerMarkdownPicker(document.querySelector('[data-composer-action="mdFormat"]'));
       event.stopImmediatePropagation();
       return;
     }
@@ -48312,6 +48904,7 @@ ${replySectionGuide}
   function switchComposerTopic(topicId) {
     closeOfficialEmojiPicker();
     closeV2exEmojiPicker();
+    closeComposerMarkdownPicker();
     const { input } = composeUi();
     const previousTopicId = composerBridgeState.topicId;
     if (input && previousTopicId) {
@@ -48501,6 +49094,7 @@ ${replySectionGuide}
   function dismissNativeComposerPopups() {
     closeOfficialEmojiPicker();
     closeV2exEmojiPicker();
+    closeComposerMarkdownPicker();
     const selectors = [
       ".autocomplete", ".autocomplete-container", ".d-editor-popup", ".tag-chooser"
     ];
@@ -54138,6 +54732,7 @@ ${replySectionGuide}
     closeEditDialog(true);
     closeOfficialEmojiPicker();
     closeV2exEmojiPicker();
+    closeComposerMarkdownPicker();
     closeSystemFontPicker();
     closeWindowShortcutDialog();
     closeAiConfigDialog();
@@ -55098,6 +55693,8 @@ ${replySectionGuide}
     bindBase64Selection();
     // V2EX 内置表情选择器外部点击与快捷键监听
     bindV2exEmojiPickerEvents();
+    // Markdown 快捷插入面板外部点击与快捷键监听
+    bindComposerMarkdownPickerEvents();
     // 快捷键 Alt+W / Alt+O：在企微 IM 视图与原站风格间快速切换
     bindViewModeShortcut();
     // 全局 Alt+滚轮 话题滚轮导航 HUD

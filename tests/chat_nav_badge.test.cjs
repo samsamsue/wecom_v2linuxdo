@@ -18367,3 +18367,119 @@ test("composer live Markdown preview renders safely and manages auto/manual/dism
   assert.ok(scriptContent.includes('html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview {'));
   assert.ok(scriptContent.includes('(event.key === "m" || event.key === "M")'));
 });
+
+// Test 237: Toolbar Markdown insertion picker & applyComposerMarkdownAction format/wrap/block behavior
+test("composer Markdown toolbar picker inserts and wraps inline and block Markdown cleanly", () => {
+  const vm = require("node:vm");
+  const start = scriptContent.indexOf("  const COMPOSER_MD_INLINE_ITEMS =");
+  const end = scriptContent.indexOf("  let activeComposerMarkdownPicker = null;", start);
+  assert.ok(start > 0 && end > start, "must locate COMPOSER_MD_INLINE_ITEMS and applyComposerMarkdownAction");
+
+  let inputEvents = 0;
+  let focused = 0;
+  const makeInput = (initial = "", selStart = initial.length, selEnd = selStart) => {
+    const obj = {
+      value: initial,
+      selectionStart: selStart,
+      selectionEnd: selEnd,
+      setSelectionRange(s, e) {
+        obj.selectionStart = s;
+        obj.selectionEnd = e;
+      },
+      dispatchEvent(ev) {
+        if (ev && ev.type === "input") inputEvents += 1;
+      },
+      focus() {
+        focused += 1;
+      }
+    };
+    return obj;
+  };
+
+  const ctx = {
+    composeUi: () => ({ input: null }),
+    Event: function Event(type) { this.type = type; },
+    Object, String, Number, Math
+  };
+  vm.runInNewContext(
+    `${scriptContent.slice(start, end)}\n` +
+    `this.COMPOSER_MD_INLINE_ITEMS = COMPOSER_MD_INLINE_ITEMS;\n` +
+    `this.COMPOSER_MD_BLOCK_ITEMS = COMPOSER_MD_BLOCK_ITEMS;\n` +
+    `this.applyComposerMarkdownAction = applyComposerMarkdownAction;`,
+    ctx
+  );
+
+  // 1. Inline wrap with empty selection + selected wrap + unwrap toggle
+  let inp = makeInput("", 0, 0);
+  assert.strictEqual(ctx.applyComposerMarkdownAction("bold", inp), true);
+  assert.strictEqual(inp.value, "**粗体文本**");
+  assert.strictEqual(inp.value.slice(inp.selectionStart, inp.selectionEnd), "粗体文本");
+  assert.strictEqual(inputEvents, 1);
+  assert.strictEqual(focused, 1);
+
+  inp = makeInput("hello world", 6, 11);
+  ctx.applyComposerMarkdownAction("bold", inp);
+  assert.strictEqual(inp.value, "hello **world**");
+  assert.strictEqual(inp.value.slice(inp.selectionStart, inp.selectionEnd), "world");
+  ctx.applyComposerMarkdownAction("bold", inp);
+  assert.strictEqual(inp.value, "hello world");
+
+  inp = makeInput("abc", 0, 3);
+  ctx.applyComposerMarkdownAction("inlineCode", inp);
+  assert.strictEqual(inp.value, "`abc`");
+
+  // 2. Headings switch level cleanly and toggle off when clicking same level
+  inp = makeInput("我的标题", 2, 2);
+  ctx.applyComposerMarkdownAction("h2", inp);
+  assert.strictEqual(inp.value, "## 我的标题");
+  ctx.applyComposerMarkdownAction("h3", inp);
+  assert.strictEqual(inp.value, "### 我的标题");
+  ctx.applyComposerMarkdownAction("h3", inp);
+  assert.strictEqual(inp.value, "我的标题");
+
+  // 3. Link & image smart URL vs label detection
+  inp = makeInput("查看官网", 0, 4);
+  ctx.applyComposerMarkdownAction("link", inp);
+  assert.strictEqual(inp.value, "[查看官网](https://)");
+  assert.strictEqual(inp.value.slice(inp.selectionStart, inp.selectionEnd), "https://");
+
+  inp = makeInput("https://v2ex.com", 0, 16);
+  ctx.applyComposerMarkdownAction("link", inp);
+  assert.strictEqual(inp.value, "[链接描述](https://v2ex.com)");
+  assert.strictEqual(inp.value.slice(inp.selectionStart, inp.selectionEnd), "链接描述");
+
+  inp = makeInput("", 0, 0);
+  ctx.applyComposerMarkdownAction("image", inp);
+  assert.strictEqual(inp.value, "![图片描述](https://)");
+
+  // 4. Multi-line prefixing (ol increments numbers, quote prefixes each line)
+  inp = makeInput("第一行\n第二行", 0, 7);
+  ctx.applyComposerMarkdownAction("ol", inp);
+  assert.strictEqual(inp.value, "1. 第一行\n2. 第二行");
+
+  inp = makeInput("引用A\n引用B", 0, 7);
+  ctx.applyComposerMarkdownAction("quote", inp);
+  assert.strictEqual(inp.value, "> 引用A\n> 引用B");
+
+  // 5. Code block (with language) & table & hr
+  inp = makeInput("正文", 2, 2);
+  ctx.applyComposerMarkdownAction("codeBlock:js", inp);
+  assert.strictEqual(inp.value, "正文\n```js\n代码内容\n```");
+  assert.strictEqual(inp.value.slice(inp.selectionStart, inp.selectionEnd), "代码内容");
+
+  inp = makeInput("", 0, 0);
+  ctx.applyComposerMarkdownAction("table", inp);
+  assert.strictEqual(inp.value, "| 列 1 | 列 2 |\n| --- | --- |\n| 内容 1 | 内容 2 |");
+  assert.strictEqual(inp.value.slice(inp.selectionStart, inp.selectionEnd), "列 1");
+
+  inp = makeInput("上段", 2, 2);
+  ctx.applyComposerMarkdownAction("hr", inp);
+  assert.strictEqual(inp.value, "上段\n\n---\n");
+
+  // 6. Toolbar button, popover, dark mode CSS, and keyboard shortcuts are wired
+  assert.ok(scriptContent.includes('{ key: "mdFormat"'));
+  assert.ok(scriptContent.includes(".wecom-md-picker {"));
+  assert.ok(scriptContent.includes("html.${ROOT_CLASS}.wecom-dark .wecom-md-picker"));
+  assert.ok(scriptContent.includes("bindComposerMarkdownPickerEvents();"));
+  assert.ok(scriptContent.includes('(event.key === "k" || event.key === "K")'));
+});
