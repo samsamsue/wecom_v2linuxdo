@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.108
+// @version      0.8.109
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -25925,7 +25925,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.108";
+  const SCRIPT_VERSION = "0.8.109";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -37109,11 +37109,21 @@ ${replySectionGuide}
     }
     const postNumber = Number(msg.dataset.postNumber) || 1;
     const post = chatState.postsByNumber?.get(postNumber);
+    const ownNameEl = typeof findOwnMsgElement === "function"
+      ? findOwnMsgElement(msg, ".wecom-msg-name", ".wecom-msg")
+      : msg.querySelector(".wecom-msg-name");
+    const ownCardEl = typeof findOwnMsgElement === "function"
+      ? findOwnMsgElement(msg, "[data-user-card]", ".wecom-msg")
+      : msg.querySelector("[data-user-card]");
     const username = post?.username ||
-      msg.querySelector("[data-user-card]")?.dataset?.userCard ||
-      msg.querySelector(".wecom-msg-name")?.textContent?.trim() || "";
+      msg.dataset?.username ||
+      ownCardEl?.dataset?.userCard ||
+      ownNameEl?.textContent?.trim() || "";
+    const displayName = (post ? userDisplayName(post, "") : "") ||
+      ownNameEl?.textContent?.trim() ||
+      username;
 
-    showTargetedReply(postNumber, { text, username });
+    showTargetedReply(postNumber, { text, username, displayName });
 
     const { input } = composeUi();
     if (IS_V2EX && input && username) {
@@ -47470,19 +47480,34 @@ ${replySectionGuide}
   }
 
   function replyTargetLabel(postNumber) {
-    const message = document.querySelector(`.wecom-msg[data-post-number="${postNumber}"]`);
-    const postObj = chatState.postsByNumber?.get(Number(postNumber));
-    let name = postObj?.username ||
+    const inZhihuCommentThread = Boolean(typeof zhihuCommentThreadState !== "undefined" && zhihuCommentThreadState.active);
+    const message = inZhihuCommentThread
+      ? (document.querySelector(`.wecom-zhihu-thread-comments .wecom-msg[data-post-number="${postNumber}"]`) ||
+         document.querySelector(`.wecom-msg[data-post-number="${postNumber}"]`))
+      : document.querySelector(`.wecom-msg[data-post-number="${postNumber}"]`);
+    const postObj = inZhihuCommentThread ? null : chatState.postsByNumber?.get(Number(postNumber));
+    const ownNameEl = message
+      ? (typeof findOwnMsgElement === "function"
+        ? findOwnMsgElement(message, ".wecom-msg-name", ".wecom-msg")
+        : message.querySelector(".wecom-msg-name"))
+      : null;
+    const ownCardEl = message
+      ? (typeof findOwnMsgElement === "function"
+        ? findOwnMsgElement(message, "[data-user-card]", ".wecom-msg")
+        : message.querySelector("[data-user-card]"))
+      : null;
+    let name = (postObj ? userDisplayName(postObj, "") : "") ||
+      ownNameEl?.textContent?.trim() ||
+      postObj?.username ||
       message?.dataset?.username ||
-      message?.querySelector("[data-user-card]")?.dataset?.userCard ||
-      message?.querySelector(".wecom-msg-name")?.textContent?.trim() || "";
+      ownCardEl?.dataset?.userCard || "";
     if (name.startsWith("用户_") && message?.dataset?.username && !message.dataset.username.startsWith("用户_")) {
       name = message.dataset.username;
     }
-    const floor = (IS_V2EX && postObj?.floor != null)
+    const floor = (!inZhihuCommentThread && IS_V2EX && postObj?.floor != null)
       ? postObj.floor
-      : (IS_V2EX && message?.dataset?.floor ? Number(message.dataset.floor) : null);
-    const floorText = floor != null && floor > 0 ? `#${floor}` : (postNumber === 1 ? "楼主" : `#${postNumber}`);
+      : (!inZhihuCommentThread && IS_V2EX && message?.dataset?.floor ? Number(message.dataset.floor) : null);
+    const floorText = floor != null && floor > 0 ? `#${floor}` : (Number(postNumber) === 1 && !inZhihuCommentThread ? "楼主" : `#${postNumber}`);
     return name ? `回复 ${name} · ${floorText}` : `回复消息 ${floorText}`;
   }
 
@@ -47492,13 +47517,14 @@ ${replySectionGuide}
     composerBridgeState.quoteData = (quote && quote.text) ? {
       postNumber: Number(postNumber) || 1,
       username: quote.username || "",
+      displayName: quote.displayName || "",
       text: quote.text || ""
     } : null;
     if (!target || !composerBridgeState.replyToPostNumber) return;
     const span = target.querySelector("span");
     if (span) {
       if (composerBridgeState.quoteData) {
-        const u = composerBridgeState.quoteData.username || replyTargetLabel(postNumber);
+        const u = composerBridgeState.quoteData.displayName || replyTargetLabel(postNumber).replace(/^回复\s+/, "").replace(/\s*·\s*.*$/, "") || composerBridgeState.quoteData.username;
         const snippet = composerBridgeState.quoteData.text.replace(/\s+/g, " ").trim().slice(0, 42);
         span.innerHTML = `<b>引用 ${escapeHtml(u)} · #${postNumber}：</b>“${escapeHtml(snippet)}”`;
       } else {

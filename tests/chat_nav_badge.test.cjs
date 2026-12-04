@@ -18160,3 +18160,80 @@ test("wecom-platform-dropdown prevents horizontal scrollbars cleanly", () => {
   assert.match(itemBlock, /box-sizing:\s*border-box;/, "platform item must use border-box to prevent width overflow");
   assert.match(itemBlock, /max-width:\s*100%;/, "platform item must constrain max-width to 100%");
 });
+
+// Test 235: replyTargetLabel & showTargetedReply show userDisplayName matching the message header (e.g. Nanaka Kosaka instead of jianhuaguiyi) and isolate Zhihu comment threads
+test("replyTargetLabel and showTargetedReply display userDisplayName matching bubble header and respect Zhihu comment threads", () => {
+  const vm = require("node:vm");
+  const dnStart = scriptContent.indexOf("  function userDisplayName(");
+  const dnEnd = scriptContent.indexOf("  function userCardIdentity(", dnStart);
+  const findStart = scriptContent.indexOf("  function findOwnMsgElement(");
+  const findEnd = scriptContent.indexOf("  function setBubbleLayoutButtonState(", findStart);
+  const repStart = scriptContent.indexOf("  function replyTargetLabel(");
+  const repEnd = scriptContent.indexOf("  function hideTargetedReply(", repStart);
+  assert.ok(dnStart > 0 && dnEnd > dnStart && findStart > 0 && findEnd > findStart && repStart > 0 && repEnd > repStart, "must locate replyTargetLabel helpers");
+
+  const targetSpan = { textContent: "", innerHTML: "" };
+  const targetBox = { hidden: true, querySelector: (s) => (s === "span" ? targetSpan : null) };
+  const mainMsg12 = {
+    dataset: { postNumber: "12", username: "jianhuaguiyi" },
+    matches: (s) => s === ".wecom-msg",
+    querySelectorAll: (s) => {
+      if (s === ".wecom-msg-name") return [{ textContent: "Nanaka Kosaka", closest: () => mainMsg12 }];
+      if (s === "[data-user-card]") return [{ dataset: { userCard: "jianhuaguiyi" }, closest: () => mainMsg12 }];
+      return [];
+    },
+    querySelector: () => null
+  };
+  const zhihuComment1 = {
+    dataset: { postNumber: "1" },
+    matches: (s) => s === ".wecom-msg",
+    querySelectorAll: (s) => (s === ".wecom-msg-name" ? [{ textContent: "评论作者A", closest: () => zhihuComment1 }] : []),
+    querySelector: () => null
+  };
+
+  const ctx = {
+    IS_V2EX: false,
+    IS_LINUXDO: true,
+    IS_ZHIHU: false,
+    zhihuCommentThreadState: { active: false },
+    chatState: {
+      postsByNumber: new Map([
+        [1, { id: 1, post_number: 1, name: "问题作者", username: "q_author" }],
+        [12, { id: 120, post_number: 12, name: "Nanaka Kosaka", username: "jianhuaguiyi" }]
+      ])
+    },
+    composerBridgeState: { replyToPostNumber: null, quoteData: null },
+    composeUi: () => ({ target: targetBox, input: { focus() {} } }),
+    escapeHtml: (s) => String(s ?? ""),
+    document: {
+      querySelector(sel) {
+        if (sel === '.wecom-msg[data-post-number="12"]') return mainMsg12;
+        if (sel === '.wecom-zhihu-thread-comments .wecom-msg[data-post-number="1"]') return zhihuComment1;
+        return null;
+      }
+    },
+    String, Number, Boolean, Map
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(dnStart, dnEnd)}\n${scriptContent.slice(findStart, findEnd)}\n${scriptContent.slice(repStart, repEnd)}\nthis.replyTargetLabel = replyTargetLabel;\nthis.showTargetedReply = showTargetedReply;`,
+    ctx
+  );
+
+  // 1. Linux.do #12 displays bubble displayName ("Nanaka Kosaka") rather than username handle ("jianhuaguiyi")
+  assert.strictEqual(ctx.replyTargetLabel(12), "回复 Nanaka Kosaka · #12");
+  ctx.showTargetedReply(12);
+  assert.strictEqual(targetSpan.textContent, "回复 Nanaka Kosaka · #12");
+  assert.strictEqual(targetBox.hidden, false);
+
+  // 2. Quoted reply keeps username handle in quoteData for Discourse BBCode, but displays displayName in banner
+  ctx.showTargetedReply(12, { text: "quoted text", username: "jianhuaguiyi", displayName: "Nanaka Kosaka" });
+  assert.strictEqual(ctx.composerBridgeState.quoteData.username, "jianhuaguiyi");
+  assert.ok(targetSpan.innerHTML.includes("引用 Nanaka Kosaka · #12："));
+
+  // 3. Inside Zhihu comment thread, #1 targets comment author instead of Question OP in chatState.postsByNumber
+  ctx.IS_LINUXDO = false;
+  ctx.IS_ZHIHU = true;
+  ctx.zhihuCommentThreadState.active = true;
+  assert.strictEqual(ctx.replyTargetLabel(1), "回复 评论作者A · #1");
+});
