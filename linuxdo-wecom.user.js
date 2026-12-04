@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.111
+// @version      0.8.112
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -15051,12 +15051,12 @@
       display: none !important;
     }
     .wecom-compose-preview-head {
-      height: 28px !important;
-      padding: 0 12px !important;
+      height: 30px !important;
+      padding: 0 10px !important;
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
-      gap: 8px !important;
+      gap: 6px !important;
       background: #F8FAFC !important;
       border-bottom: 1px solid #ECEEF2 !important;
       font-size: 11px !important;
@@ -15067,9 +15067,8 @@
     .wecom-compose-preview-meta {
       display: flex !important;
       align-items: center !important;
-      gap: 6px !important;
-      min-width: 0 !important;
-      overflow: hidden !important;
+      gap: 5px !important;
+      flex-shrink: 0 !important;
     }
     .wecom-compose-preview-badge {
       display: inline-flex !important;
@@ -15089,11 +15088,54 @@
       color: #3E4247 !important;
       flex-shrink: 0 !important;
     }
-    .wecom-compose-preview-hint {
-      color: #8F959E !important;
+    .wecom-compose-preview-tools {
+      display: flex !important;
+      align-items: center !important;
+      gap: 2px !important;
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      scrollbar-width: none !important;
+      padding: 0 4px !important;
+    }
+    .wecom-compose-preview-tools::-webkit-scrollbar {
+      display: none !important;
+      height: 0 !important;
+    }
+    .wecom-compose-preview-tool-btn {
+      height: 21px !important;
+      min-width: 22px !important;
+      padding: 0 5px !important;
+      border: 1px solid transparent !important;
+      border-radius: 4px !important;
+      background: transparent !important;
+      color: #4E5969 !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      line-height: 1 !important;
+      cursor: pointer !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      flex-shrink: 0 !important;
       white-space: nowrap !important;
-      overflow: hidden !important;
-      text-overflow: ellipsis !important;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease !important;
+    }
+    .wecom-compose-preview-tool-btn:hover {
+      background: rgba(38, 126, 240, 0.1) !important;
+      color: #267EF0 !important;
+      border-color: rgba(38, 126, 240, 0.22) !important;
+    }
+    .wecom-compose-preview-tool-btn.is-italic { font-style: italic; font-family: Georgia, serif; }
+    .wecom-compose-preview-tool-btn.is-strike { text-decoration: line-through; }
+    .wecom-compose-preview-tool-btn.is-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .wecom-compose-preview-tool-sep {
+      width: 1px !important;
+      height: 12px !important;
+      background: #E2E5EC !important;
+      margin: 0 3px !important;
+      flex-shrink: 0 !important;
     }
     .wecom-compose-preview-close {
       border: none !important;
@@ -18274,9 +18316,22 @@
     html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-title {
       color: #D8DCE3 !important;
     }
-    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-hint,
     html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-empty {
       color: #80868B !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-tool-btn,
+    html.wecom-dark .wecom-compose-preview-tool-btn {
+      color: #B4BCC6 !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-tool-btn:hover,
+    html.wecom-dark .wecom-compose-preview-tool-btn:hover {
+      background: rgba(56, 139, 253, 0.16) !important;
+      color: #5BA2FF !important;
+      border-color: rgba(56, 139, 253, 0.3) !important;
+    }
+    html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-tool-sep,
+    html.wecom-dark .wecom-compose-preview-tool-sep {
+      background: rgba(255, 255, 255, 0.12) !important;
     }
     html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-close {
       color: #80868B !important;
@@ -26486,7 +26541,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.111";
+  const SCRIPT_VERSION = "0.8.112";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -38619,6 +38674,22 @@ ${replySectionGuide}
           <button type="button" class="wecom-chip active" data-chip="all">消息<span class="n"></span></button>
           <button type="button" class="wecom-chip" data-chip="unread">未读<span class="n"></span></button>
         `));
+    const previewBarHtml = [
+      ...COMPOSER_MD_INLINE_ITEMS.slice(0, 3).map((item) => {
+        const cls = item.cls ? ` ${item.cls}` : "";
+        return `<button type="button" class="wecom-compose-preview-tool-btn${cls}" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(item.title)}" aria-label="${escapeHtml(item.title)}">${escapeHtml(item.label)}</button>`;
+      }),
+      `<span class="wecom-compose-preview-tool-sep" aria-hidden="true"></span>`,
+      ...COMPOSER_MD_INLINE_ITEMS.slice(3).map((item) => {
+        const cls = item.cls ? ` ${item.cls}` : "";
+        return `<button type="button" class="wecom-compose-preview-tool-btn${cls}" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(item.title)}" aria-label="${escapeHtml(item.title)}">${escapeHtml(item.label)}</button>`;
+      }),
+      `<span class="wecom-compose-preview-tool-sep" aria-hidden="true"></span>`,
+      ...COMPOSER_MD_BLOCK_ITEMS.map((item) => {
+        const title = `${item.label} (${item.syntax})`;
+        return `<button type="button" class="wecom-compose-preview-tool-btn" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(title)}" aria-label="${escapeHtml(item.label)}">${escapeHtml(item.tag)}</button>`;
+      })
+    ].join("");
     panel.innerHTML = `
       <div class="wecom-list-search">
         <form action="${IS_ZHIHU ? "https://www.zhihu.com/search" : (IS_JUEJIN ? "https://juejin.cn/search" : (IS_V2EX ? "https://www.google.com/search" : "/search"))}" method="get"${(IS_V2EX || IS_JUEJIN || IS_ZHIHU) ? ' target="_blank"' : ""} role="search">
@@ -41397,6 +41468,7 @@ ${replySectionGuide}
       !panel.querySelector(".wecom-chat-avatar-toggle") ||
       !panel.querySelector(".wecom-chat-float-nav") ||
       !panel.querySelector(".wecom-compose-preview") ||
+      !panel.querySelector(".wecom-compose-preview-tools") ||
       !panel.querySelector(".wecom-composer-bottom .wecom-compose-status"))) {
       panel.remove();
       panel = null;
@@ -41503,6 +41575,22 @@ ${replySectionGuide}
       const extraClass = arrow ? " has-arrow" : "";
       return `<button type="button" class="wecom-icon-btn${extraClass}" data-composer-action="${key}" title="${label}" aria-label="${label}"${popup}>${icon || ""}${arrowHtml}</button>`;
     }).join("");
+    const previewBarHtml = [
+      ...COMPOSER_MD_INLINE_ITEMS.slice(0, 3).map((item) => {
+        const cls = item.cls ? ` ${item.cls}` : "";
+        return `<button type="button" class="wecom-compose-preview-tool-btn${cls}" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(item.title)}" aria-label="${escapeHtml(item.title)}">${escapeHtml(item.label)}</button>`;
+      }),
+      `<span class="wecom-compose-preview-tool-sep" aria-hidden="true"></span>`,
+      ...COMPOSER_MD_INLINE_ITEMS.slice(3).map((item) => {
+        const cls = item.cls ? ` ${item.cls}` : "";
+        return `<button type="button" class="wecom-compose-preview-tool-btn${cls}" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(item.title)}" aria-label="${escapeHtml(item.title)}">${escapeHtml(item.label)}</button>`;
+      }),
+      `<span class="wecom-compose-preview-tool-sep" aria-hidden="true"></span>`,
+      ...COMPOSER_MD_BLOCK_ITEMS.map((item) => {
+        const title = `${item.label} (${item.syntax})`;
+        return `<button type="button" class="wecom-compose-preview-tool-btn" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(title)}" aria-label="${escapeHtml(item.label)}">${escapeHtml(item.tag)}</button>`;
+      })
+    ].join("");
     panel.innerHTML = `
       <div class="wecom-chat-header">
         <div class="wecom-chat-head-main">
@@ -41704,8 +41792,10 @@ ${replySectionGuide}
           <div class="wecom-compose-preview-head">
             <div class="wecom-compose-preview-meta">
               <span class="wecom-compose-preview-badge">MD</span>
-              <span class="wecom-compose-preview-title">Markdown 实时预览</span>
-              <span class="wecom-compose-preview-hint">支持标题、加粗、代码、引用、列表、表格、链接与图片</span>
+              <span class="wecom-compose-preview-title">实时预览</span>
+            </div>
+            <div class="wecom-compose-preview-tools" role="toolbar" aria-label="Markdown 快捷工具栏">
+              ${previewBarHtml}
             </div>
             <button type="button" class="wecom-compose-preview-close" title="收起本次预览 (Alt+M)" aria-label="收起本次预览">×</button>
           </div>
@@ -41797,6 +41887,22 @@ ${replySectionGuide}
     }
     panel = document.createElement("aside");
     panel.className = "wecom-member-panel";
+    const previewBarHtml = [
+      ...COMPOSER_MD_INLINE_ITEMS.slice(0, 3).map((item) => {
+        const cls = item.cls ? ` ${item.cls}` : "";
+        return `<button type="button" class="wecom-compose-preview-tool-btn${cls}" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(item.title)}" aria-label="${escapeHtml(item.title)}">${escapeHtml(item.label)}</button>`;
+      }),
+      `<span class="wecom-compose-preview-tool-sep" aria-hidden="true"></span>`,
+      ...COMPOSER_MD_INLINE_ITEMS.slice(3).map((item) => {
+        const cls = item.cls ? ` ${item.cls}` : "";
+        return `<button type="button" class="wecom-compose-preview-tool-btn${cls}" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(item.title)}" aria-label="${escapeHtml(item.title)}">${escapeHtml(item.label)}</button>`;
+      }),
+      `<span class="wecom-compose-preview-tool-sep" aria-hidden="true"></span>`,
+      ...COMPOSER_MD_BLOCK_ITEMS.map((item) => {
+        const title = `${item.label} (${item.syntax})`;
+        return `<button type="button" class="wecom-compose-preview-tool-btn" data-md-action="${escapeHtml(item.action)}" title="${escapeHtml(title)}" aria-label="${escapeHtml(item.label)}">${escapeHtml(item.tag)}</button>`;
+      })
+    ].join("");
     panel.innerHTML = `
       <div class="wecom-member-announcement">
         <div class="wecom-announcement-header">
@@ -41943,6 +42049,24 @@ ${replySectionGuide}
     });
     panel.querySelector(".wecom-reply-cancel")?.addEventListener("click", cancelTargetedReply);
     panel.querySelector(".wecom-compose-preview-close")?.addEventListener("click", dismissComposerMarkdownPreview);
+    const previewTools = panel.querySelector(".wecom-compose-preview-tools");
+    if (previewTools) {
+      previewTools.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      previewTools.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      previewTools.addEventListener("click", (event) => {
+        const btn = event.target.closest("[data-md-action]");
+        if (!btn) return;
+        event.preventDefault();
+        event.stopPropagation();
+        applyComposerMarkdownAction(btn.dataset.mdAction);
+      });
+    }
     panel.querySelectorAll(".wecom-composer-tools .wecom-icon-btn").forEach((button) => {
       button.addEventListener("pointerdown", stopComposerPointer, true);
       button.addEventListener("mousedown", stopComposerPointer, true);

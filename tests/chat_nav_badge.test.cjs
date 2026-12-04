@@ -18476,8 +18476,12 @@ test("composer Markdown toolbar picker inserts and wraps inline and block Markdo
   ctx.applyComposerMarkdownAction("hr", inp);
   assert.strictEqual(inp.value, "上段\n\n---\n");
 
-  // 6. Toolbar button, popover, dark mode CSS, and keyboard shortcuts are wired
+  // 6. Toolbar button, inline preview head toolbar, popover, dark mode CSS, and keyboard shortcuts are wired
   assert.ok(scriptContent.includes('{ key: "mdFormat"'));
+  assert.ok(!scriptContent.includes("wecom-compose-preview-hint"), "static hint should be replaced by inline preview toolbar");
+  assert.ok(scriptContent.includes('class="wecom-compose-preview-tools"'));
+  assert.ok(scriptContent.includes(".wecom-compose-preview-tool-btn {"));
+  assert.ok(scriptContent.includes("html.${ROOT_CLASS}.wecom-dark .wecom-compose-preview-tool-btn"));
   assert.ok(scriptContent.includes(".wecom-md-picker {"));
   assert.ok(scriptContent.includes("html.${ROOT_CLASS}.wecom-dark .wecom-md-picker"));
   assert.ok(scriptContent.includes("bindComposerMarkdownPickerEvents();"));
