@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.115
+// @version      0.8.116
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -6374,6 +6374,7 @@
     }
     html.wecom-thread-style-reddit .wecom-msg-meta,
     html.wecom-thread-style-reddit .wecom-msg-time,
+    html.wecom-thread-style-reddit .wecom-msg-location,
     html.wecom-thread-style-reddit .wecom-msg-floor {
       font-size: 12px !important;
       line-height: 20px !important;
@@ -6611,11 +6612,14 @@
       margin-top: 0;
     }
     .wecom-msg-header-time .wecom-msg-floor,
-    .wecom-msg-meta .wecom-msg-floor {
+    .wecom-msg-meta .wecom-msg-floor,
+    .wecom-msg-header-time .wecom-msg-location,
+    .wecom-msg-meta .wecom-msg-location {
       font-size: 11px;
       color: var(--wc-text-3);
       opacity: 0.85;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
     .wecom-msg-me .wecom-msg-header {
       justify-content: flex-end;
@@ -26590,7 +26594,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.115";
+  const SCRIPT_VERSION = "0.8.116";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -30987,6 +30991,86 @@ ${replySectionGuide}
     };
   }
 
+  function normalizeZhihuLocationText(raw) {
+    if (raw == null) return "";
+    if (typeof raw === "object") {
+      const candidate = raw.text ?? raw.location ?? raw.province ?? raw.address_text ?? raw.addressText ?? raw.address ?? raw.region ?? raw.name ?? "";
+      return normalizeZhihuLocationText(candidate);
+    }
+    let text = String(raw).replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    const ipMatch = text.match(/IP\s*属地\s*[:：]?\s*([^\s·・|,/()（）]+)/i);
+    if (ipMatch) {
+      text = ipMatch[1].trim();
+    } else {
+      text = text
+        .replace(/^IP\s*属地\s*[:：]?\s*/i, "")
+        .replace(/^属地\s*[:：]?\s*/i, "")
+        .replace(/^[·・•\-—:：\s]+/, "")
+        .trim();
+    }
+    if (!text || text.length > 24) return "";
+    if (/^(?:未知|暂无|无|none|null|undefined|unknown)$/i.test(text)) return "";
+    return text;
+  }
+
+  function extractZhihuLocationFromTags(tags) {
+    if (!Array.isArray(tags) || tags.length === 0) return "";
+    for (const tag of tags) {
+      if (!tag) continue;
+      if (typeof tag === "string") {
+        if (/IP\s*属地/i.test(tag)) {
+          const parsed = normalizeZhihuLocationText(tag);
+          if (parsed) return parsed;
+        }
+        continue;
+      }
+      const type = String(tag.type || tag.tag_type || "").toLowerCase();
+      const text = String(tag.text || tag.name || tag.title || "").trim();
+      if (type === "ip_info" || type === "ip" || type === "address" || type === "location" || /IP\s*属地/i.test(text)) {
+        const parsed = normalizeZhihuLocationText(text);
+        if (parsed) return parsed;
+      }
+    }
+    return "";
+  }
+
+  function extractZhihuLocationFromText(text) {
+    const str = String(text || "");
+    if (!str) return "";
+    const ipMatch = str.match(/IP\s*属地\s*[:：]?\s*([^\s·・|,/()（）]+)/i);
+    if (ipMatch) return normalizeZhihuLocationText(ipMatch[1]);
+    return "";
+  }
+
+  function extractZhihuLocation(item, author = null) {
+    if (!item && !author) return "";
+    const raw = item && item.target && (item.target.type === "answer" || item.target.content || item.target.id) ? item.target : item;
+    const authorObj = author || raw?.author?.member || raw?.author || {};
+    const candidates = [
+      raw?.address_text,
+      raw?.addressText,
+      extractZhihuLocationFromTags(raw?.comment_tag || raw?.commentTag),
+      extractZhihuLocationFromTags(raw?.author_tag || raw?.authorTag),
+      extractZhihuLocationFromTags(raw?.tags),
+      raw?.ip_info,
+      raw?.ipInfo,
+      raw?.ip_location,
+      raw?.ipLocation,
+      authorObj?.ip_info,
+      authorObj?.ipInfo,
+      authorObj?.address_text,
+      authorObj?.addressText,
+      authorObj?.ip_location,
+      authorObj?.ipLocation
+    ];
+    for (const c of candidates) {
+      const normalized = normalizeZhihuLocationText(c);
+      if (normalized) return normalized;
+    }
+    return "";
+  }
+
   function mapZhihuAnswerToPost(ans, postNumber) {
     const raw = ans.target && (ans.target.type === "answer" || ans.target.content || ans.target.id) ? ans.target : ans;
     const author = raw.author || {};
@@ -31015,6 +31099,7 @@ ${replySectionGuide}
     ) || (ansId ? (zhihuCommentCountsMap.get(ansId) || 0) : 0);
     const rawTime = raw.created_time ?? raw.createdTime ?? raw.created ?? raw.updated_time ?? raw.updatedTime ?? 0;
     const ansTimeMs = parseTimestamp(rawTime) || Date.now();
+    const location = extractZhihuLocation(raw, author);
     return {
       id: ansId,
       post_number: postNumber,
@@ -31030,6 +31115,7 @@ ${replySectionGuide}
       url_token: urlToken,
       author_id: author.id || urlToken,
       reply_count: commentCount,
+      location,
       zhihu_pending: isPending
     };
   }
@@ -31115,6 +31201,7 @@ ${replySectionGuide}
         const timeEl = item.querySelector(".ContentItem-time, [itemprop='dateCreated'], [itemprop='datePublished'], [itemprop='dateModified']");
         const domTimeText = timeEl?.getAttribute("content") || timeEl?.getAttribute("title") || timeEl?.textContent?.trim() || "";
         const domTimeMs = parseTimestamp(domTimeText);
+        const domLocation = extractZhihuLocationFromText(item.querySelector(".ContentItem-time, .AnswerItem-editTime")?.textContent || "");
 
         if (content) {
           answers.push({
@@ -31123,6 +31210,7 @@ ${replySectionGuide}
             content,
             voteup_count: voteCount,
             comment_count: commentCount,
+            ip_info: domLocation,
             created_time: domTimeMs ? domTimeMs / 1000 : (Date.now() / 1000)
           });
         }
@@ -31139,6 +31227,7 @@ ${replySectionGuide}
     const commentCount = Number(art.comment_count || art.commentCount || 0);
     const urlToken = author.url_token || author.urlToken || author.id || "";
     const artTimeMs = parseTimestamp(art.created ?? art.created_time ?? art.createdTime ?? art.updated) || Date.now();
+    const location = extractZhihuLocation(art, author);
     return {
       id: String(art.id),
       post_number: 1,
@@ -31153,6 +31242,7 @@ ${replySectionGuide}
       user_id: author.id || urlToken,
       url_token: urlToken,
       author_id: author.id || urlToken,
+      location,
       zhihu_topic_stats: { voteup: voteCount, comments: commentCount, isArticle: true },
       is_op: true
     };
@@ -31687,13 +31777,13 @@ ${replySectionGuide}
     return zhihuRecommendPool.slice(offset, offset + 20);
   }
 
-  const ZHIHU_ANSWERS_EXTRA = "editable_content,is_normal,admin_closed_comment,reward_info,is_collapsed,annotation_action,annotation_detail,collapse_reason,is_sticky,collapsed_by,suggest_edit,can_comment,reshipment_settings,comment_permission,created_time,updated_time,review_info,relevant_info,question,excerpt,relationship.is_authorized,is_author,voting,is_thanked,is_nothelp;data[*].mark_infos[*].url;data[*].author.follower_count,vip_info,badge[*].topics";
+  const ZHIHU_ANSWERS_EXTRA = "editable_content,is_normal,admin_closed_comment,reward_info,is_collapsed,annotation_action,annotation_detail,collapse_reason,is_sticky,collapsed_by,suggest_edit,can_comment,reshipment_settings,comment_permission,created_time,updated_time,ip_info,review_info,relevant_info,question,excerpt,relationship.is_authorized,is_author,voting,is_thanked,is_nothelp;data[*].mark_infos[*].url;data[*].author.follower_count,vip_info,ip_info,badge[*].topics";
 
   async function fetchZhihuSingleAnswer(answerId, signal = null) {
     const cleanId = String(answerId || "").replace(/[^\d]/g, "");
     if (!cleanId) return null;
     const client = getZhihuInternalClient();
-    const url = `/api/v4/answers/${cleanId}?include=content,editable_content,excerpt,voteup_count,comment_count,author.headline,badge`;
+    const url = `/api/v4/answers/${cleanId}?include=content,editable_content,excerpt,voteup_count,comment_count,ip_info,author.headline,author.ip_info,badge`;
     if (client) {
       try {
         const resp = await client.get(url, signal ? { signal } : {});
@@ -31733,14 +31823,31 @@ ${replySectionGuide}
             const raw = fresh.target && (fresh.target.type === "answer" || fresh.target.content || fresh.target.id) ? fresh.target : fresh;
             const fullContent = raw.content || raw.editable_content || raw.editableContent || raw.excerpt || "";
             const cooked = formatZhihuCookedContent(fullContent);
+            const freshLocation = extractZhihuLocation(raw);
             if (cooked.trim()) {
               if (postNum && chatState.postsByNumber?.has(postNum)) {
                 const post = chatState.postsByNumber.get(postNum);
                 post.cooked = cooked;
                 post.raw = fullContent;
                 post.zhihu_pending = false;
+                if (freshLocation) post.location = freshLocation;
               }
               delete msgEl.dataset.zhihuPending;
+              if (freshLocation) {
+                const metaEl = msgEl.querySelector(".wecom-msg-meta");
+                const timeEl = metaEl?.querySelector(".wecom-msg-time");
+                if (metaEl && !metaEl.querySelector(".wecom-msg-location")) {
+                  const locSpan = document.createElement("span");
+                  locSpan.className = "wecom-msg-location";
+                  locSpan.title = `IP 属地：${freshLocation}`;
+                  locSpan.textContent = freshLocation;
+                  if (timeEl && timeEl.nextSibling) {
+                    metaEl.insertBefore(locSpan, timeEl.nextSibling);
+                  } else {
+                    metaEl.appendChild(locSpan);
+                  }
+                }
+              }
               const msgBody = msgEl.querySelector(".wecom-msg-body");
               if (msgBody) {
                 msgBody.innerHTML = cooked;
@@ -42789,7 +42896,7 @@ ${replySectionGuide}
       const contentEl = msgEl.querySelector(".wecom-msg-bubble, .wecom-msg-content, .wecom-msg-text, .wecom-msg-body");
       if (contentEl) {
         const clone = contentEl.cloneNode(true);
-        clone.querySelectorAll(".wecom-reply-bubble, aside.quote, blockquote, .wecom-msg-time, .wecom-msg-name, .wecom-msg-boosts, .wecom-reply-children").forEach((el) => el.remove());
+        clone.querySelectorAll(".wecom-reply-bubble, aside.quote, blockquote, .wecom-msg-time, .wecom-msg-location, .wecom-msg-name, .wecom-msg-boosts, .wecom-reply-children").forEach((el) => el.remove());
         const rawText = String(clone.textContent || "").replace(/\s+/g, " ").trim();
         if (rawText) {
           snippet = rawText;
@@ -46448,6 +46555,9 @@ ${replySectionGuide}
     const threadAttr = depth > 0 ? ` data-thread-depth="${depth}"` : "";
     const replyInd = replyIndicatorHtml(post);
     const timeHtml = `<span class="wecom-msg-time"${timeAttr}>${escapeHtml(formatTime(post.created_at))}</span>`;
+    const locationHtml = IS_ZHIHU && post.location
+      ? `<span class="wecom-msg-location" title="IP 属地：${escapeHtml(post.location)}">${escapeHtml(post.location)}</span>`
+      : "";
     const floorNum = IS_V2EX && post.floor != null && post.floor > 0 ? post.floor : post.post_number;
     const floorHtml = `<span class="wecom-msg-floor" data-floor="${floorNum}" title="${floorNum}楼">#${floorNum}</span>`;
     const topicStats = Number(post.post_number) === 1
@@ -46469,6 +46579,7 @@ ${replySectionGuide}
     const bodyHtml = replyBodyHtml(post, Boolean(replyInd));
     const metaParts = [
       timeHtml,
+      locationHtml,
       floorHtml,
       topicStatsHtml,
       likesBadgeHtml
@@ -51810,6 +51921,7 @@ ${replySectionGuide}
     const parentTimeMs = parseTimestamp(post?.created_at);
     const timeStr = parentTimeMs ? formatTime(parentTimeMs) : (post?.created_at ? formatTime(post.created_at) : "");
     const timeAttr = parentTimeMs ? ` data-time="${parentTimeMs}"` : "";
+    const locationStr = post?.location ? String(post.location).trim() : "";
     const likes = post?.like_count ? `赞同 ${post.like_count}` : "";
     const content = post?.cooked || "<p>（知乎回答）</p>";
     const commentCount = Number(post?.reply_count || (post?.id ? zhihuCommentCountsMap.get(String(post.id)) : 0) || 0);
@@ -51820,7 +51932,7 @@ ${replySectionGuide}
           <span class="wecom-msg-avatar" style="background:${avatarBg}">${avatar}</span>
           <div class="wecom-zhihu-thread-parent-meta">
             <div class="wecom-zhihu-thread-parent-name">${authorName}</div>
-            <div class="wecom-zhihu-thread-parent-time"${timeAttr}>${escapeHtml(timeStr)}${likes ? ` · ${likes}` : ""}</div>
+            <div class="wecom-zhihu-thread-parent-time"${timeAttr}>${escapeHtml(timeStr)}${locationStr ? ` · ${escapeHtml(locationStr)}` : ""}${likes ? ` · ${likes}` : ""}</div>
           </div>
         </div>
         <div class="wecom-zhihu-thread-parent-body">${content}</div>
@@ -51871,6 +51983,10 @@ ${replySectionGuide}
     const commTimeMs = parseTimestamp(rawCommTime);
     const timeStr = commTimeMs ? formatTime(commTimeMs) : (comm.timeStr ? String(comm.timeStr) : "");
     const timeAttr = commTimeMs ? ` data-time="${commTimeMs}"` : "";
+    const commLocation = comm.location ? String(comm.location).trim() : extractZhihuLocation(comm);
+    const locationHtml = commLocation
+      ? `<span class="wecom-msg-location" title="IP 属地：${escapeHtml(commLocation)}">${escapeHtml(commLocation)}</span>`
+      : "";
     const floorNum = comm.floorNum || (idx + 1);
     const commIdStr = comm.id != null ? String(comm.id) : "";
     if (comm.liked && commIdStr) likedPosts.add(commIdStr);
@@ -51971,6 +52087,7 @@ ${replySectionGuide}
             ${replyInd}
             <span class="wecom-msg-meta">
               <span class="wecom-msg-time"${timeAttr}>${escapeHtml(timeStr)}</span>
+              ${locationHtml}
               <span class="wecom-msg-floor" data-floor="${floorNum}" title="${floorNum}楼">#${floorNum}</span>
               ${likeHtml}
             </span>
@@ -51999,6 +52116,7 @@ ${replySectionGuide}
               <span class="wecom-reddit-dot">·</span>
               <span class="wecom-msg-meta">
                 <span class="wecom-msg-time"${timeAttr}>${escapeHtml(timeStr)}</span>
+                ${locationHtml ? `<span class="wecom-reddit-dot">·</span>${locationHtml}` : ""}
                 <span class="wecom-reddit-dot">·</span>
                 <span class="wecom-msg-floor" data-floor="${floorNum}" title="${floorNum}楼">#${floorNum}</span>
                 ${likeHtml}
@@ -52356,6 +52474,7 @@ ${replySectionGuide}
         authorToken: String(author.url_token || author.urlToken || ""),
         isAuthor: isZhihuCommentAuthorFlag(c, author),
         authorAvatar: author.avatar_url || author.avatarUrl || "",
+        location: extractZhihuLocation(c, author),
         content: c.content || "",
         createdTime: parsedTime || 0,
         timeStr: parsedTime ? "" : String(rawCreated || ""),
@@ -52384,6 +52503,7 @@ ${replySectionGuide}
             authorToken: String(childAuthor.url_token || childAuthor.urlToken || ""),
             isAuthor: isZhihuCommentAuthorFlag(cc, childAuthor),
             authorAvatar: childAuthor.avatar_url || childAuthor.avatarUrl || "",
+            location: extractZhihuLocation(cc, childAuthor),
             content: cc.content || "",
             createdTime: parsedChildTime || 0,
             timeStr: parsedChildTime ? "" : String(rawChildCreated || ""),
@@ -52418,6 +52538,9 @@ ${replySectionGuide}
                 const timeEl = el.querySelector(".CommentItemV2-time, time, .CommentItem-time");
                 const time = timeEl?.getAttribute("data-tooltip") || timeEl?.getAttribute("title") || timeEl?.getAttribute("datetime") || timeEl?.textContent?.trim() || "";
                 const domTimeMs = parseTimestamp(time);
+                const domLocation = extractZhihuLocationFromText(
+                  el.querySelector(".CommentItemV2-meta, .CommentItemV2-time, .CommentItem-time")?.textContent || el.textContent?.slice(-40) || ""
+                );
                 const votes = parseInt(el.querySelector(".CommentItemV2-likeBtn")?.textContent?.replace(/[^\d]/g, "") || "0", 10) || 0;
                 const replyTo = el.querySelector(".CommentItemV2-replyTo")?.textContent?.replace("回复", "")?.trim() || null;
                 const isChild = el.classList.contains("NestComment") || Boolean(replyTo) || Boolean(el.closest(".NestComment, .CommentsV2-childList"));
@@ -52426,6 +52549,7 @@ ${replySectionGuide}
                     id: domId,
                     authorName: author,
                     authorAvatar: avatar,
+                    location: domLocation,
                     content,
                     createdTime: domTimeMs || 0,
                     timeStr: time,
@@ -52548,6 +52672,7 @@ ${replySectionGuide}
         authorToken: String(childAuthor.url_token || childAuthor.urlToken || ""),
         isAuthor: isZhihuCommentAuthorFlag(cc, childAuthor),
         authorAvatar: childAuthor.avatar_url || childAuthor.avatarUrl || "",
+        location: extractZhihuLocation(cc, childAuthor),
         content: cc.content || "",
         createdTime: parsedChildTime || 0,
         timeStr: parsedChildTime ? "" : String(rawChildCreated || ""),

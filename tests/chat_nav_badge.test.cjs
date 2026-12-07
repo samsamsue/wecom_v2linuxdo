@@ -18743,3 +18743,125 @@ test("Linux.do Cloudflare challenge defers bootstrap at document-start and never
   assert.ok(scriptContent.includes("if (IS_LINUXDO && isCfChallengeActive()) {\n          return original.apply(this, args);\n        }"));
   assert.ok(scriptContent.includes('if (typeof isCfChallengeActive === "function" && isCfChallengeActive()) return;'));
 });
+
+// Test 241: Zhihu comment/reply lists and answers extract and render user IP region cleanly
+test("Zhihu comments, child replies, and answers extract and display user IP region", () => {
+  const vm = require("node:vm");
+  const escStart = scriptContent.indexOf("  function escapeHtml(");
+  const escEnd = scriptContent.indexOf("\n  function ", escStart + 25);
+  const locStart = scriptContent.indexOf("  function normalizeZhihuLocationText(");
+  const locEnd = scriptContent.indexOf("  function mapZhihuAnswerToPost(", locStart);
+  const cardStart = scriptContent.indexOf("  function renderZhihuThreadParentCard(");
+  const cardEnd = scriptContent.indexOf("  function countZhihuComments(", cardStart);
+  const commStart = scriptContent.indexOf("  function renderZhihuCommentBubble(");
+  const commEnd = scriptContent.indexOf("  async function postZhihuComment(", commStart);
+  assert.ok(
+    escStart > 0 && escEnd > escStart &&
+    locStart > 0 && locEnd > locStart &&
+    cardStart > 0 && cardEnd > cardStart &&
+    commStart > 0 && commEnd > commStart,
+    "must locate Zhihu location and rendering helpers"
+  );
+
+  let redditMode = false;
+  const ctx = {
+    ICONS: { heart: "♥", copy: "", reply: "", like: "" },
+    likedPosts: new Set(),
+    zhihuCommentCountsMap: new Map(),
+    zhihuCommentThreadState: { parentPost: null },
+    fullAvatarUrl: (u) => u,
+    avatarLetter: (s) => String(s || "?").slice(0, 1),
+    avatarColor: () => "#267EF0",
+    parseTimestamp: (t) => (typeof t === "number" ? t : 0),
+    formatTime: () => "刚刚",
+    renderMsgToolsMenuHtml: () => "",
+    msgToolItemHtml: () => "",
+    formatZhihuCommentContent: (s) => `<p>${s}</p>`,
+    isTopicOpPost: () => false,
+    renderOpBadgeHtml: () => "",
+    renderUserTagsHtml: () => "",
+    msgMoreTriggerHtml: () => "",
+    formatZhihuChildMoreBtnHtml: () => "",
+    isRedditThreadStyle: () => redditMode,
+    Array, Object, String, Number, Boolean, Math, Set, Map
+  };
+
+  vm.runInNewContext(
+    `${scriptContent.slice(escStart, escEnd)}\n` +
+    `${scriptContent.slice(locStart, locEnd)}\n` +
+    `${scriptContent.slice(cardStart, cardEnd)}\n` +
+    `${scriptContent.slice(commStart, commEnd)}\n` +
+    `this.normalizeZhihuLocationText = normalizeZhihuLocationText;\n` +
+    `this.extractZhihuLocationFromText = extractZhihuLocationFromText;\n` +
+    `this.extractZhihuLocation = extractZhihuLocation;\n` +
+    `this.renderZhihuThreadParentCard = renderZhihuThreadParentCard;\n` +
+    `this.renderZhihuCommentBubble = renderZhihuCommentBubble;`,
+    ctx
+  );
+
+  // 1. Extract from comment_tag, address_text, ip_info (string & object), author.ip_info, and DOM text
+  assert.strictEqual(
+    ctx.extractZhihuLocation({ comment_tag: [{ type: "author", text: "作者" }, { type: "ip_info", text: "IP 属地广东" }] }),
+    "广东"
+  );
+  assert.strictEqual(
+    ctx.extractZhihuLocation({ comment_tag: [{ type: "ip_info", text: "IP属地：中国香港" }] }),
+    "中国香港"
+  );
+  assert.strictEqual(ctx.extractZhihuLocation({ address_text: "北京" }), "北京");
+  assert.strictEqual(ctx.extractZhihuLocation({ author: { ip_info: "IP 属地江苏" } }), "江苏");
+  assert.strictEqual(ctx.extractZhihuLocation({ ip_info: { location: "上海" } }), "上海");
+  assert.strictEqual(ctx.extractZhihuLocation({ ip_info: "IP 属地未知" }), "");
+  assert.strictEqual(ctx.extractZhihuLocationFromText("发布于 2026-12-01 10:20・IP 属地浙江"), "浙江");
+
+  // 2. Render user region in Bubble mode & Reddit mode (root comment + child reply)
+  const sampleComment = {
+    id: "101",
+    authorName: "知友甲",
+    content: "测试评论",
+    location: "广东",
+    floorNum: 1,
+    voteCount: 3,
+    children: [{
+      id: "102",
+      authorName: "知友乙",
+      content: "子回复",
+      location: "上海",
+      replyTo: "知友甲",
+      isChild: true,
+      floorNum: 2,
+      voteCount: 0,
+      children: []
+    }]
+  };
+
+  redditMode = false;
+  const bubbleOut = ctx.renderZhihuCommentBubble(sampleComment, 0, 0);
+  assert.ok(bubbleOut.includes('<span class="wecom-msg-location" title="IP 属地：广东">广东</span>'));
+  assert.ok(bubbleOut.includes('<span class="wecom-msg-location" title="IP 属地：上海">上海</span>'));
+
+  redditMode = true;
+  const redditOut = ctx.renderZhihuCommentBubble(sampleComment, 0, 0);
+  assert.ok(redditOut.includes('<span class="wecom-reddit-dot">·</span><span class="wecom-msg-location" title="IP 属地：广东">广东</span>'));
+  assert.ok(redditOut.includes('<span class="wecom-msg-location" title="IP 属地：上海">上海</span>'));
+
+  const noLocOut = ctx.renderZhihuCommentBubble({ id: "103", authorName: "无地区", content: "hi", floorNum: 3, voteCount: 0, children: [] }, 2, 0);
+  assert.ok(!noLocOut.includes("wecom-msg-location"));
+
+  // 3. Parent answer card in comment thread shows location
+  const parentHtml = ctx.renderZhihuThreadParentCard({
+    id: "999",
+    name: "答主A",
+    cooked: "<p>回答</p>",
+    created_at: Date.now(),
+    location: "北京",
+    like_count: 10,
+    reply_count: 2
+  });
+  assert.ok(parentHtml.includes("· 北京"));
+
+  // 4. Wiring checks for answers API, bubbleHtml, and CSS
+  assert.ok(scriptContent.includes("author.follower_count,vip_info,ip_info,badge[*].topics"));
+  assert.ok(scriptContent.includes('IS_ZHIHU && post.location'));
+  assert.ok(scriptContent.includes(".wecom-msg-meta .wecom-msg-location"));
+});
