@@ -18623,3 +18623,123 @@ test("V2EX bare https://i.imgur.com image URLs with extensions trigger Markdown 
   assert.strictEqual(linuxdo.syncComposerMarkdownPreview(), false);
   assert.strictEqual(previewBox.hidden, true);
 });
+
+// Test 240: Defer Linux.do bootstrap & preserve Cloudflare URL tokens at document-start and during Chinese/English CF challenges
+test("Linux.do Cloudflare challenge defers bootstrap at document-start and never strips tokens prematurely", () => {
+  const vm = require("node:vm");
+  const cfStart = scriptContent.indexOf("  const CF_CHALLENGE_TITLE_RE =");
+  const cfEnd = scriptContent.indexOf("  const WECOM_ACTIVE_TOPIC_ROUTE_KEY =", cfStart);
+  assert.ok(cfStart > 0 && cfEnd > cfStart, "must locate Cloudflare detection and URL cleanup helpers");
+
+  const runScenario = ({
+    readyState = "loading",
+    title = "",
+    href = "https://linux.do/?__cf_chl_rt_tk=tok123&page=2",
+    ids = [],
+    selectors = [],
+    cfOpt = undefined,
+    isLinuxdo = true
+  } = {}) => {
+    const parsedUrl = new URL(href);
+    const replacedUrls = [];
+    const doc = {
+      readyState,
+      title,
+      getElementById: (id) => (ids.includes(id) ? { id } : null),
+      querySelector: (sel) => (selectors.includes(sel) ? { sel } : null)
+    };
+    const win = {
+      _cf_chl_opt: cfOpt,
+      history: {
+        state: null,
+        replaceState(_state, _title, nextUrl) {
+          replacedUrls.push(nextUrl);
+        }
+      }
+    };
+    const ctx = {
+      IS_LINUXDO: isLinuxdo,
+      lastVisiblePageTitle: "",
+      document: doc,
+      window: win,
+      location: {
+        href: parsedUrl.href,
+        pathname: parsedUrl.pathname,
+        search: parsedUrl.search
+      },
+      URL,
+      URLSearchParams,
+      Boolean,
+      String
+    };
+    vm.runInNewContext(
+      `${scriptContent.slice(cfStart, cfEnd)}\n` +
+      `this.hasCloudflareUrlParams = hasCloudflareUrlParams;\n` +
+      `this.hasDiscoursePageDom = hasDiscoursePageDom;\n` +
+      `this.isCfChallengeActive = isCfChallengeActive;\n` +
+      `this.shouldDeferBootstrapForCloudflare = shouldDeferBootstrapForCloudflare;\n` +
+      `this.cleanCloudflareUrlParams = cleanCloudflareUrlParams;`,
+      ctx
+    );
+    return { ctx, replacedUrls };
+  };
+
+  // 1. document-start with __cf_chl_rt_tk and empty DOM/title MUST detect challenge & preserve tokens
+  {
+    const { ctx, replacedUrls } = runScenario({
+      readyState: "loading",
+      title: "",
+      href: "https://linux.do/?__cf_chl_rt_tk=abc&foo=1"
+    });
+    assert.strictEqual(ctx.hasCloudflareUrlParams(), true);
+    assert.strictEqual(ctx.isCfChallengeActive(), true);
+    assert.strictEqual(ctx.shouldDeferBootstrapForCloudflare(), true);
+    ctx.cleanCloudflareUrlParams(false);
+    ctx.cleanCloudflareUrlParams(true);
+    assert.deepStrictEqual(replacedUrls, [], "must never strip CF tokens during document-start");
+  }
+
+  // 2. document-start on 403 Managed Challenge WITHOUT URL params yet MUST still defer bootstrap
+  {
+    const { ctx } = runScenario({
+      readyState: "loading",
+      title: "",
+      href: "https://linux.do/"
+    });
+    assert.strictEqual(ctx.shouldDeferBootstrapForCloudflare(), true);
+  }
+
+  // 3. DOMContentLoaded on Chinese CF shield title ("请稍候…") or _cf_chl_opt or challenge-platform script
+  for (const opts of [
+    { readyState: "interactive", title: "请稍候…", href: "https://linux.do/?_cf_chl_tk=zzz" },
+    { readyState: "interactive", title: "", cfOpt: { cvId: "3" }, href: "https://linux.do/?__cf_chl_tk=zzz" },
+    { readyState: "complete", title: "", selectors: ["script[src*='/cdn-cgi/challenge-platform/']"], href: "https://linux.do/?__cf_chl_tk=zzz" }
+  ]) {
+    const { ctx, replacedUrls } = runScenario(opts);
+    assert.strictEqual(ctx.isCfChallengeActive(), true);
+    assert.strictEqual(ctx.shouldDeferBootstrapForCloudflare(), true);
+    ctx.cleanCloudflareUrlParams(false);
+    ctx.cleanCloudflareUrlParams(true);
+    assert.deepStrictEqual(replacedUrls, [], "must never strip CF tokens during active Chinese/JS CF challenge");
+  }
+
+  // 4. DOMContentLoaded on genuine Discourse page cleans leftover CF params while preserving normal params
+  {
+    const { ctx, replacedUrls } = runScenario({
+      readyState: "interactive",
+      title: "LINUX DO",
+      ids: ["data-preloaded"],
+      href: "https://linux.do/t/topic/12345?__cf_chl_tk=leftover&page=2"
+    });
+    assert.strictEqual(ctx.hasDiscoursePageDom(), true);
+    assert.strictEqual(ctx.isCfChallengeActive(), false);
+    assert.strictEqual(ctx.shouldDeferBootstrapForCloudflare(), false);
+    ctx.cleanCloudflareUrlParams(false);
+    assert.deepStrictEqual(replacedUrls, ["/t/topic/12345?page=2"]);
+  }
+
+  // 5. Ensure bootstrap deferring, history CF passthrough, and title guard CF exemption are wired
+  assert.ok(scriptContent.includes("if (IS_LINUXDO && shouldDeferBootstrapForCloudflare()) {\n      deferLinuxdoBootstrapUntilSafe();\n      return;\n    }"));
+  assert.ok(scriptContent.includes("if (IS_LINUXDO && isCfChallengeActive()) {\n          return original.apply(this, args);\n        }"));
+  assert.ok(scriptContent.includes('if (typeof isCfChallengeActive === "function" && isCfChallengeActive()) return;'));
+});

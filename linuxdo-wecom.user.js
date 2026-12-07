@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Linux.do & V2EX 企业微信主题
 // @namespace    https://linux.do/
-// @version      0.8.114
+// @version      0.8.115
 // @description  将 Linux.do、V2EX、掘金与知乎换成企业微信 5.x 桌面端风格；支持浅色/深色/跟随系统，并保留原站交互。
 // @author       Richy
 // @match        *://linux.do/*
@@ -19347,6 +19347,7 @@
 
   function enforceBlankTitle() {
     if (typeof document === "undefined") return;
+    if (typeof isCfChallengeActive === "function" && isCfChallengeActive()) return;
     if (!isPageTitleMasked()) {
       const title = String(chatState?.title || lastVisiblePageTitle || "").trim();
       if (title) writeNativePageTitle(title);
@@ -19355,6 +19356,7 @@
     try {
       const currentTitle = readNativePageTitle();
       if (currentTitle.trim()) lastVisiblePageTitle = currentTitle;
+      if (typeof CF_CHALLENGE_TITLE_RE !== "undefined" && CF_CHALLENGE_TITLE_RE.test(currentTitle)) return;
       writeNativePageTitle(BLANK_PAGE_TITLE);
       const titleEl = document.querySelector("title");
       if (titleEl && titleEl.textContent !== BLANK_PAGE_TITLE) {
@@ -19365,6 +19367,7 @@
 
   function setupTitleGuard() {
     if (typeof document === "undefined") return;
+    if (typeof isCfChallengeActive === "function" && isCfChallengeActive()) return;
     const desc = getNativeTitleDescriptor();
     enforceBlankTitle();
 
@@ -19377,7 +19380,8 @@
           set(val) {
             const value = String(val || "");
             if (value.trim()) lastVisiblePageTitle = value;
-            if (desc.set) desc.set.call(document, isPageTitleMasked() ? BLANK_PAGE_TITLE : value);
+            const isCfTitle = typeof CF_CHALLENGE_TITLE_RE !== "undefined" && CF_CHALLENGE_TITLE_RE.test(value);
+            if (desc.set) desc.set.call(document, (!isCfTitle && isPageTitleMasked()) ? BLANK_PAGE_TITLE : value);
           },
           configurable: true,
           enumerable: true
@@ -19389,12 +19393,12 @@
       const titleEl = document.querySelector("title");
       if (titleEl && typeof MutationObserver !== "undefined") {
         const titleObserver = new MutationObserver(() => {
-          if (!isPageTitleMasked()) {
-            if (titleEl.textContent.trim()) lastVisiblePageTitle = titleEl.textContent;
+          const text = titleEl.textContent || "";
+          if (text.trim()) lastVisiblePageTitle = text;
+          if (!isPageTitleMasked() || (typeof CF_CHALLENGE_TITLE_RE !== "undefined" && CF_CHALLENGE_TITLE_RE.test(text))) {
             return;
           }
-          if (titleEl.textContent.trim()) lastVisiblePageTitle = titleEl.textContent;
-          if (titleEl.textContent !== BLANK_PAGE_TITLE) {
+          if (text !== BLANK_PAGE_TITLE) {
             titleEl.textContent = BLANK_PAGE_TITLE;
           }
         });
@@ -26586,7 +26590,7 @@ ${replySectionGuide}
 
   // 保留 @grant none，避免把依赖 window.require / Discourse 的桥接迁入沙箱。
   // 发布时用 scripts/release.py 同步此版本、头部、meta.js 和 README。
-  const SCRIPT_VERSION = "0.8.114";
+  const SCRIPT_VERSION = "0.8.115";
   const SCRIPT_REPOSITORY_URL = "https://github.com/samsamsue/wecom_v2linuxdo";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.meta.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/samsamsue/wecom_v2linuxdo/main/linuxdo-wecom.user.js";
@@ -44772,21 +44776,68 @@ ${replySectionGuide}
     }
   }
 
+  const CF_CHALLENGE_TITLE_RE = /Just a moment|请稍候|稍候|Cloudflare|Attention Required!|Checking your browser|Verifying you are human|安全验证/i;
+
+  function hasCloudflareUrlParams(search = typeof location !== "undefined" ? location.search : "") {
+    if (!search) return false;
+    try {
+      const params = new URLSearchParams(search);
+      for (const key of params.keys()) {
+        if (key.startsWith("_cf_chl_") || key.startsWith("__cf_chl_") || key === "cf_clearance" || key === "_cf_chl_opt") {
+          return true;
+        }
+      }
+      return false;
+    } catch {
+      return /(?:^|[?&])(?:__?cf_chl_|cf_clearance=)/i.test(String(search));
+    }
+  }
+
+  function hasDiscoursePageDom() {
+    try {
+      return Boolean(
+        document.getElementById("data-preloaded") ||
+        document.getElementById("d-splash") ||
+        document.getElementById("main-outlet") ||
+        document.querySelector(".topic-post") ||
+        document.querySelector(".d-header") ||
+        document.getElementById("site-logo") ||
+        document.querySelector('meta[name="discourse_current_homepage"]') ||
+        document.querySelector('meta[name="discourse_theme_id"]') ||
+        document.querySelector('meta[name="generator"][content*="Discourse" i]') ||
+        document.querySelector('meta[name="csrf-token"]') ||
+        (typeof window !== "undefined" && typeof window.Discourse !== "undefined")
+      );
+    } catch {
+      return false;
+    }
+  }
+
   function isCfChallengeActive() {
     try {
       const title = document.title || "";
-      if (/Just a moment\.\.\.|Cloudflare|Attention Required!/i.test(title)) return true;
-      if (typeof lastVisiblePageTitle === "string" && /Just a moment\.\.\.|Cloudflare|Attention Required!/i.test(lastVisiblePageTitle)) return true;
+      if (CF_CHALLENGE_TITLE_RE.test(title)) return true;
+      if (typeof lastVisiblePageTitle === "string" && CF_CHALLENGE_TITLE_RE.test(lastVisiblePageTitle)) return true;
+      if (typeof window !== "undefined" && (window._cf_chl_opt || window.__cf_chl_ctx)) return true;
       if (document.getElementById("challenge-stage") ||
           document.getElementById("challenge-running") ||
           document.getElementById("challenge-form") ||
+          document.getElementById("challenge-error-title") ||
           document.querySelector(".cf-browser-verification") ||
           document.querySelector(".cf-turnstile-wrapper") ||
           document.querySelector(".cf-turnstile") ||
           document.querySelector("#cf-wrapper") ||
           document.querySelector("iframe[src*='challenges.cloudflare.com']") ||
           document.querySelector("iframe[src*='challenge-platform']") ||
+          document.querySelector("script[src*='/cdn-cgi/challenge-platform/']") ||
           document.querySelector("[name='cf-turnstile-response']")) {
+        return true;
+      }
+      if (typeof location !== "undefined" && /^\/cdn-cgi\//i.test(location.pathname || "")) {
+        return true;
+      }
+      // document-start 或尚未加载正常 Discourse DOM 期间，URL 含 CF 挑战令牌一律按挑战中处理
+      if (IS_LINUXDO && hasCloudflareUrlParams() && !hasDiscoursePageDom()) {
         return true;
       }
       return false;
@@ -44795,12 +44846,22 @@ ${replySectionGuide}
     }
   }
 
+  function shouldDeferBootstrapForCloudflare() {
+    if (!IS_LINUXDO) return false;
+    if (hasDiscoursePageDom()) return false;
+    if (typeof document !== "undefined" && document.readyState === "loading") return true;
+    if (isCfChallengeActive()) return true;
+    return false;
+  }
+
   function cleanCloudflareUrlParams(force = false) {
     try {
       if (typeof window === "undefined" || !location.search) return;
-      // 关键防环：若当前正在 Cloudflare 验证挑战中，绝不可清除 URL 令牌！
+      // 关键防环：若当前正在 Cloudflare 验证挑战中，或页面仍处于 document-start 解析阶段/未确认进入正常 Discourse 文档，绝不可清除 URL 令牌！
       // 否则 Turnstile Web Worker 将无法获取运行时令牌，导致验证请求一直 pending 并反复刷新页面。
       if (!force && isCfChallengeActive()) return;
+      if (typeof document !== "undefined" && document.readyState === "loading") return;
+      if (IS_LINUXDO && !hasDiscoursePageDom()) return;
       const url = new URL(location.href);
       let changed = false;
       const toDelete = [];
@@ -44898,11 +44959,16 @@ ${replySectionGuide}
     cfMonitorTimer = setInterval(() => {
       guardCloudflareChallengeForm();
       const isNowActive = isCfChallengeActive();
-      if (wasCfActiveBefore && !isNowActive) {
+      const hasDiscourse = hasDiscoursePageDom();
+      if (wasCfActiveBefore && !isNowActive && hasDiscourse) {
         wasCfActiveBefore = false;
         try { sessionStorage.removeItem("wecom_cf_in_progress"); } catch {}
-        // 挑战完成后，才执行 URL 参数清理
+        // 挑战完成且确认进入 Discourse 页面后，才执行 URL 参数清理
         cleanCloudflareUrlParams(true);
+        if (typeof window !== "undefined" && !window.__wecomBootstrapped) {
+          bootstrap();
+          return;
+        }
         const cfListStatus = document.querySelector(".wecom-list-status-cf");
         if (cfListStatus) {
           loadList(listState.apiPath || "/latest.json", true);
@@ -44915,8 +44981,11 @@ ${replySectionGuide}
       } else if (isNowActive) {
         wasCfActiveBefore = true;
         try { sessionStorage.setItem("wecom_cf_in_progress", "1"); } catch {}
-      } else {
+      } else if (hasDiscourse) {
         cleanCloudflareUrlParams(false);
+        if (typeof window !== "undefined" && !window.__wecomBootstrapped) {
+          bootstrap();
+        }
       }
     }, 1500);
   }
@@ -55672,17 +55741,52 @@ ${replySectionGuide}
     }
   }
 
+  let linuxdoCfDeferBound = false;
+  function deferLinuxdoBootstrapUntilSafe() {
+    if (linuxdoCfDeferBound) return;
+    linuxdoCfDeferBound = true;
+    let resumed = false;
+    const tryResume = () => {
+      if (resumed) return;
+      if (isCfPopupWindow() && document.readyState !== "loading") {
+        setupCfPopupAutoClose();
+      }
+      if (shouldDeferBootstrapForCloudflare()) {
+        if (document.readyState !== "loading" && isCfChallengeActive()) {
+          guardCloudflareChallengeForm();
+          setupCfChallengeMonitor();
+        }
+        return;
+      }
+      resumed = true;
+      linuxdoCfDeferBound = false;
+      bootstrap();
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", tryResume, { once: true });
+      window.addEventListener("load", tryResume, { once: true });
+    } else {
+      tryResume();
+    }
+  }
+
   function bootstrap() {
     if (isEmbeddedSubframe()) return;
+    if (IS_LINUXDO && shouldDeferBootstrapForCloudflare()) {
+      deferLinuxdoBootstrapUntilSafe();
+      return;
+    }
+    if (!document.documentElement) {
+      setTimeout(bootstrap, 0);
+      return;
+    }
+    if (window.__wecomBootstrapped) return;
+    window.__wecomBootstrapped = true;
     if (IS_LINUXDO) {
       setupCfChallengeMonitor();
     }
     if (!isCfChallengeActive()) {
       cleanCloudflareUrlParams();
-    }
-    if (!document.documentElement) {
-      setTimeout(bootstrap, 0);
-      return;
     }
     if (isCfPopupWindow()) {
       setupCfPopupAutoClose();
@@ -55822,6 +55926,9 @@ ${replySectionGuide}
     for (const method of ["pushState", "replaceState"]) {
       const original = history[method];
       history[method] = function (...args) {
+        if (IS_LINUXDO && isCfChallengeActive()) {
+          return original.apply(this, args);
+        }
         if (method === "replaceState" && !suppressHistoryApply && !IS_V2EX && !IS_JUEJIN && !IS_ZHIHU) {
           const nextRoute = topicRouteFromPath(args[2] || "");
           if (nextRoute.topicId && isSameTopic(chatState.topicId, nextRoute.topicId) &&
