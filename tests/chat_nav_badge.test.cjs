@@ -18638,7 +18638,8 @@ test("Linux.do Cloudflare challenge defers bootstrap at document-start and never
     ids = [],
     selectors = [],
     cfOpt = undefined,
-    isLinuxdo = true
+    isLinuxdo = true,
+    isV2ex = false
   } = {}) => {
     const parsedUrl = new URL(href);
     const replacedUrls = [];
@@ -18659,6 +18660,7 @@ test("Linux.do Cloudflare challenge defers bootstrap at document-start and never
     };
     const ctx = {
       IS_LINUXDO: isLinuxdo,
+      IS_V2EX: isV2ex,
       lastVisiblePageTitle: "",
       document: doc,
       window: win,
@@ -18676,6 +18678,7 @@ test("Linux.do Cloudflare challenge defers bootstrap at document-start and never
       `${scriptContent.slice(cfStart, cfEnd)}\n` +
       `this.hasCloudflareUrlParams = hasCloudflareUrlParams;\n` +
       `this.hasDiscoursePageDom = hasDiscoursePageDom;\n` +
+      `this.hasV2exPageDom = hasV2exPageDom;\n` +
       `this.isCfChallengeActive = isCfChallengeActive;\n` +
       `this.shouldDeferBootstrapForCloudflare = shouldDeferBootstrapForCloudflare;\n` +
       `this.cleanCloudflareUrlParams = cleanCloudflareUrlParams;`,
@@ -18738,9 +18741,41 @@ test("Linux.do Cloudflare challenge defers bootstrap at document-start and never
     assert.deepStrictEqual(replacedUrls, ["/t/topic/12345?page=2"]);
   }
 
-  // 5. Ensure bootstrap deferring, history CF passthrough, and title guard CF exemption are wired
-  assert.ok(scriptContent.includes("if (IS_LINUXDO && shouldDeferBootstrapForCloudflare()) {\n      deferLinuxdoBootstrapUntilSafe();\n      return;\n    }"));
-  assert.ok(scriptContent.includes("if (IS_LINUXDO && isCfChallengeActive()) {\n          return original.apply(this, args);\n        }"));
+  // 5. V2EX document-start & CF challenge also defer bootstrap, preserve tokens, and resume once V2EX DOM loads
+  {
+    const { ctx, replacedUrls } = runScenario({
+      readyState: "loading",
+      title: "",
+      href: "https://www.v2ex.com/?__cf_chl_rt_tk=v2tok&tab=all",
+      isLinuxdo: false,
+      isV2ex: true
+    });
+    assert.strictEqual(ctx.isCfChallengeActive(), true);
+    assert.strictEqual(ctx.shouldDeferBootstrapForCloudflare(), true);
+    ctx.cleanCloudflareUrlParams(false);
+    ctx.cleanCloudflareUrlParams(true);
+    assert.deepStrictEqual(replacedUrls, [], "V2EX must never strip CF tokens during document-start");
+  }
+  {
+    const { ctx, replacedUrls } = runScenario({
+      readyState: "interactive",
+      title: "V2EX",
+      ids: ["Wrapper", "Main"],
+      href: "https://www.v2ex.com/t/100000?__cf_chl_tk=v2leftover&p=2",
+      isLinuxdo: false,
+      isV2ex: true
+    });
+    assert.strictEqual(ctx.hasV2exPageDom(), true);
+    assert.strictEqual(ctx.isCfChallengeActive(), false);
+    assert.strictEqual(ctx.shouldDeferBootstrapForCloudflare(), false);
+    ctx.cleanCloudflareUrlParams(false);
+    assert.deepStrictEqual(replacedUrls, ["/t/100000?p=2"]);
+  }
+
+  // 6. Ensure bootstrap deferring, V2EX unmasking, history CF passthrough, and title guard CF exemption are wired
+  assert.ok(scriptContent.includes("if ((IS_LINUXDO || IS_V2EX) && shouldDeferBootstrapForCloudflare()) {\n      deferLinuxdoBootstrapUntilSafe();\n      return;\n    }"));
+  assert.ok(scriptContent.includes("if (IS_V2EX && isCfChallengeActive() && !hasV2exPageDom()) {"));
+  assert.ok(scriptContent.includes("if ((IS_LINUXDO || IS_V2EX) && isCfChallengeActive()) {\n          return original.apply(this, args);\n        }"));
   assert.ok(scriptContent.includes('if (typeof isCfChallengeActive === "function" && isCfChallengeActive()) return;'));
 });
 
